@@ -439,3 +439,19 @@ test('persistSave and loadSave preserve coins and records in memory without loca
   assert.equal(reloaded.bestScore, 1880);
   assert.equal(reloaded.bestAltitudeM, 740);
 });
+
+test('each run uses a random runSeed producing different layouts', () => {
+  const a = createInitialState('playing');
+  const b = createInitialState('playing');
+  const diffSeed = a.runSeed !== b.runSeed;
+  const posA = a.clouds.slice(0, 6).map((c) => `${Math.round(c.x)},${Math.round(c.y)}`).join('|');
+  const posB = b.clouds.slice(0, 6).map((c) => `${Math.round(c.x)},${Math.round(c.y)}`).join('|');
+  assert.ok(diffSeed || posA !== posB);
+  assert.notEqual(posA, posB);
+});
+
+test('opening runway spawns at least 5 non-fragile clouds to build momentum', () => {
+  const state = createInitialState('playing');
+  const openingClouds = state.clouds.filter((c) => c.x < 1400 && c.y < 760 && !c.fragile);
+  assert.ok(openingClouds.length >= 5, `expected >= 5 opening non-fragile clouds, got ${openingClouds.length}`);
+});

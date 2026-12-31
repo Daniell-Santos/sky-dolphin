@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sky-dolphin-v7.3';
+const CACHE_NAME = 'sky-dolphin-v7.4';
 const PRECACHE = [
   './',
   './index.html',

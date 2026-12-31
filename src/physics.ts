@@ -107,12 +107,21 @@ export function createInitialState(
   const diffCfg = DIFFICULTY_CONFIG[difficulty];
   const startDonuts = Math.min(diffCfg.maxStartDonuts, diffCfg.startDonutsBase + save.upgrades.startDonuts);
   const rushMax = 4.0 + save.upgrades.rushDuration * 1.0;
+  const runSeed =
+    (((Math.random() * 0x7fffffff) | 0) ^ (Date.now() & 0x7fffffff) ^ ((Math.random() * 0x7fffffff) | 0)) | 1;
+  const c1x = 290 + Math.random() * 65;
+  const c1y = 205 + Math.random() * 65;
+  const c2x = 520 + Math.random() * 85;
+  const c2y = 335 + Math.random() * 95;
+  const c3x = 760 + Math.random() * 95;
+  const c3y = 235 + Math.random() * 110;
 
   const state: GameState = {
     mode,
     paused: false,
     difficulty,
     time: 0,
+    runSeed,
     entitySeq: 0,
     launchPhase: 0,
     diving: false,
@@ -163,8 +172,9 @@ export function createInitialState(
       trail: [],
     },
     clouds: [
-      { id: 1, x: 320, y: 260, baseX: 320, baseY: 260, w: 84 * diffCfg.cloudScale, variant: 0, phase: 0, squish: 0, cooldown: 0 },
-      { id: 2, x: 580, y: 470, baseX: 580, baseY: 470, w: 78 * diffCfg.cloudScale, variant: 1, phase: 1.2, squish: 0, cooldown: 0 },
+      { id: 1, x: c1x, y: c1y, baseX: c1x, baseY: c1y, w: Math.min(88, 84 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 2, x: c2x, y: c2y, baseX: c2x, baseY: c2y, w: Math.min(86, 80 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 3, x: c3x, y: c3y, baseX: c3x, baseY: c3y, w: Math.min(84, 78 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
     ],
     items: [],
     rings: [],

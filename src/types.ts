@@ -221,6 +221,7 @@ export interface GameState {
   paused: boolean;
   difficulty: DifficultyId;
   time: number;
+  runSeed: number;
   entitySeq: number;
   launchPhase: number;
   diving: boolean;

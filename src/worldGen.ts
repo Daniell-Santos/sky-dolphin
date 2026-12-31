@@ -57,12 +57,13 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   state.generatedChunks.add(key);
 
   const diff = DIFFICULTY_CONFIG[state.difficulty];
-  const rng = seededRand(cx * 73856093 ^ by * 19349663 ^ 9176);
+  const rng = seededRand(Math.imul(cx + 1, 73856093) ^ Math.imul(by + 1, 19349663) ^ state.runSeed);
   const x0 = cx * CHUNK_W;
   const y0 = Math.max(95, by * BAND_H + 50);
+  const isOpening = cx <= 2 && by <= 1;
 
-  // 1) Compact bouncy clouds with biome variants, fragile & moving mechanics
-  const cloudCount = cx === 0 && by === 0 ? 2 : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
+  // 1) Compact bouncy clouds with biome variants, fragile & moving mechanics (richer opening runway!)
+  const cloudCount = isOpening ? 2 : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
   const altShrink = Math.max(0.80, 1 - Math.min(20, by) * 0.012);
   const variant: 0 | 1 | 2 = y0 >= 7600 && y0 < 13200 ? 1 : y0 >= 13200 ? 2 : 0;
   let firstCloud: { x: number; y: number } | null = null;
@@ -82,8 +83,8 @@ function generateChunk(state: GameState, cx: number, by: number): void {
       phase: rng() * Math.PI * 2,
       squish: 0,
       cooldown: 0,
-      fragile: by >= 1 && rng() < diff.cloudFragileChance,
-      moveAmp: by >= 1 && rng() < diff.cloudMoveChance ? 32 + rng() * 34 : 0,
+      fragile: !isOpening && by >= 1 && rng() < diff.cloudFragileChance,
+      moveAmp: !isOpening && by >= 1 && rng() < diff.cloudMoveChance ? 32 + rng() * 34 : 0,
       moveSpeed: 1.4 + rng() * 1.1,
     });
   }
@@ -179,7 +180,8 @@ function generateChunk(state: GameState, cx: number, by: number): void {
 
   // 5) Crazy Combo Boost Objects
   const unlocked = state.save.unlockedBoosts;
-  if (unlocked.length > 0 && cx >= 0 && rng() < (by >= 1 ? 0.40 : 0.30)) {
+  const boostChance = isOpening ? 0.55 : by >= 1 ? 0.40 : 0.30;
+  if (unlocked.length > 0 && cx >= 0 && rng() < boostChance) {
     const kind: BoostKind = unlocked[Math.floor(rng() * unlocked.length)];
     const cfg = BOOST_CONFIGS[kind];
     const byBoost = y0 + 85 + rng() * 220;
@@ -201,7 +203,8 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     0.88,
     (0.42 + by * 0.06 + Math.min(0.18, cx * 0.015)) * diff.hazardRateMult,
   );
-  if (cx >= 1 && rng() < hazardChance) {
+  const openingHazMult = cx === 1 && by === 0 ? 0.65 : 1.0;
+  if (cx >= 1 && rng() < hazardChance * openingHazMult) {
     const wy = y0 + 90 + rng() * (BAND_H - 160);
     const pool = getHazardPoolForY(wy);
     const kind = pool[Math.floor(rng() * pool.length)];
