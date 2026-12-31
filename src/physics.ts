@@ -761,7 +761,7 @@ export function stepWorld(
       }
     }
 
-    if ((playing || underwater) && Math.hypot(d.x - it.x, d.y - iy) < (rushing ? 48 : 30)) {
+    if ((playing || underwater) && Math.hypot(d.x - it.x, d.y - iy) < (rushing ? 52 : 36)) {
       const kind = collectDonut(state, it);
       onSfx?.(kind === 'rainbow' ? 'rush' : kind === 'pile' ? 'pile' : 'donut');
     }

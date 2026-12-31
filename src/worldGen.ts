@@ -65,10 +65,12 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   const cloudCount = cx === 0 && by === 0 ? 2 : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
   const altShrink = Math.max(0.80, 1 - by * 0.035);
   const variant: 0 | 1 | 2 = by >= 6 && by <= 10 ? 1 : by > 10 ? 2 : 0;
+  let firstCloud: { x: number; y: number } | null = null;
   for (let i = 0; i < cloudCount; i += 1) {
     const wx = x0 + 70 + i * (CHUNK_W / cloudCount) + rng() * 140;
     const wy = y0 + 25 + rng() * (BAND_H - 130);
     if (cx === 0 && by === 0 && wx < 280) continue;
+    if (!firstCloud) firstCloud = { x: wx, y: wy };
     state.clouds.push({
       id: nextId(state),
       x: wx,
@@ -87,12 +89,12 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   }
 
   // 2) Diagonal donut arcs scaled by difficulty
-  const arcChance = diff.donutArcChance * (by >= 3 ? 0.85 : 1.0);
+  const arcChance = diff.donutArcChance * (by >= 3 ? 0.92 : 1.0);
   if (rng() < arcChance) {
     const arcX = x0 + 60 + rng() * 140;
     const arcY = y0 + 45 + rng() * 145;
     const slope = 0.55 + rng() * 0.45;
-    const donutCount = 2 + (rng() < (state.difficulty === 'normal' ? 0.45 : 0.25) ? 1 : 0);
+    const donutCount = 2 + (rng() < (state.difficulty === 'hardcore' ? 0.35 : 0.6) ? 1 : 0);
     for (let i = 0; i < donutCount; i += 1) {
       const t = donutCount > 1 ? i / (donutCount - 1) : 0.5;
       const wx = arcX + i * 64;
@@ -109,6 +111,33 @@ function generateChunk(state: GameState, cx: number, by: number): void {
         collected: false,
       });
     }
+  }
+
+  // 2b) Scattered open-sky & cloud-top donuts (Print 2)
+  if (firstCloud && rng() < (state.difficulty === 'hardcore' ? 0.35 : 0.55)) {
+    state.items.push({
+      id: nextId(state),
+      x: firstCloud.x,
+      y: firstCloud.y + 36,
+      vx: 0,
+      vy: 0,
+      kind: rng() < 0.2 ? 'gold' : 'pink',
+      phase: rng() * Math.PI * 2,
+      collected: false,
+    });
+  }
+  const soloCount = state.difficulty === 'hardcore' ? (rng() < 0.75 ? 1 : 0) : rng() < 0.55 ? 2 : 1;
+  for (let i = 0; i < soloCount; i += 1) {
+    state.items.push({
+      id: nextId(state),
+      x: x0 + 50 + rng() * (CHUNK_W - 100),
+      y: y0 + 35 + rng() * (BAND_H - 70),
+      vx: 0,
+      vy: 0,
+      kind: rng() < (by >= 3 ? 0.22 : 0.12) ? 'gold' : 'pink',
+      phase: rng() * Math.PI * 2,
+      collected: false,
+    });
   }
 
   // 3) Rare Rainbow Donut & Donut Pile

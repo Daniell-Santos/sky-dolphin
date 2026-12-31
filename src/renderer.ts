@@ -1512,7 +1512,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.fill(); ctx.stroke();
   }
 
-  // Coin badge top-right + v6.0 badge bottom-left
+  // Coin badge top-right + v6.1 badge bottom-left
   ctx.fillStyle = '#fff7e6';
   ctx.strokeStyle = OUT; ctx.lineWidth = 3;
   roundRect(ctx, LOGICAL_W - 126, 16, 108, 36, 18);
@@ -1526,7 +1526,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v6.0', 14, LOGICAL_H - 14);
+  ctx.fillText('v6.1', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
