@@ -91,6 +91,7 @@ export function createInitialState(
     zapTimer: 0,
     shakeTimer: 0,
     crowBlindTimer: 0,
+    ufoGlowTimer: 0,
     underwaterUsed: false,
     underwaterTimer: 0,
     geyserX: 0,
@@ -113,8 +114,8 @@ export function createInitialState(
       trail: [],
     },
     clouds: [
-      { id: 1, x: 320, y: 260, baseY: 260, w: 156, phase: 0, squish: 0, cooldown: 0 },
-      { id: 2, x: 580, y: 470, baseY: 470, w: 150, phase: 1.2, squish: 0, cooldown: 0 },
+      { id: 1, x: 320, y: 260, baseY: 260, w: 148, variant: 0, phase: 0, squish: 0, cooldown: 0 },
+      { id: 2, x: 580, y: 470, baseY: 470, w: 142, variant: 1, phase: 1.2, squish: 0, cooldown: 0 },
     ],
     items: [],
     rings: [],
@@ -184,7 +185,6 @@ export function setDiving(state: GameState, active: boolean): void {
   state.diving = active && state.mode === 'playing' && state.rushTimer <= 0;
 }
 
-/** Spends 1 donut fuel for a medium steep diagonal (up + forward) boost. */
 export function applyTapBoost(
   state: GameState,
   screenX?: number,
@@ -221,7 +221,6 @@ export function applyTapBoost(
   return true;
 }
 
-/** Free diagonal bounce off a cloud (0 donut cost). Diving triggers Super Quicada! */
 export function applyCloudBounce(state: GameState, cloud: CloudPlatform): void {
   const superBounce = state.diving;
   state.diving = false;
@@ -252,7 +251,15 @@ export function applyCloudBounce(state: GameState, cloud: CloudPlatform): void {
     updateMissionProgress(state, { type: 'combo', count: state.comboCount });
     checkAchievements(state);
   }
-  addBurst(state, cloud.x, cloud.y + 12, superBounce ? ['#fde047', '#ffffff', '#38bdf8'] : ['#ffffff', '#e0f2fe', '#fef3c7'], superBounce ? 16 : 12, 165, 4);
+  addBurst(
+    state,
+    cloud.x,
+    cloud.y + 12,
+    superBounce ? ['#fde047', '#ffffff', '#38bdf8'] : ['#ffffff', '#fce7f3', '#e0f2fe'],
+    superBounce ? 16 : 12,
+    165,
+    4,
+  );
 }
 
 export function applyTurboRing(state: GameState, ring: TurboRing): void {
@@ -270,7 +277,6 @@ export function applyTurboRing(state: GameState, ring: TurboRing): void {
   updateMissionProgress(state, { type: 'ring' });
 }
 
-/** Crazy combo object launch (Trampoline, Balloon, Golden Toilet, Moto, Rocket). */
 export function applyBoostObject(state: GameState, obj: BoostObject): void {
   const cfg = BOOST_CONFIGS[obj.kind];
   state.diving = false;
@@ -291,7 +297,6 @@ export function applyBoostObject(state: GameState, obj: BoostObject): void {
   addPopup(state, obj.x, obj.y + 44, title, cfg.color);
 }
 
-/** Collects pink, gold, pile (explodes into 10 donuts), or rainbow (Sugar Rush). */
 export function collectDonut(state: GameState, item: DonutItem): DonutItem['kind'] {
   item.collected = true;
   if (item.kind === 'rainbow') {
@@ -383,32 +388,69 @@ export function applyHazardHit(state: GameState, hazard: HazardItem): boolean {
     return false;
   }
   hazard.cooldown = 0.85;
-  hazard.hit = hazard.kind !== 'thunder';
+  hazard.hit = hazard.kind !== 'thunder' && hazard.kind !== 'ufo';
   state.comboCount = 0;
   state.comboChain = [];
   state.comboTimer = 0;
   state.zapTimer = 0.42;
   state.shakeTimer = 0.3;
 
-  if (hazard.kind === 'tnt') {
-    state.dolphin.vy = -340;
-    state.dolphin.vx = Math.max(200, state.dolphin.vx * 0.7);
-    addBurst(state, hazard.x, hazard.y, ['#fde047', '#fb923c', '#ef4444', '#ffffff'], 22, 240, 4.8);
-    addPopup(state, hazard.x, hazard.y + 34, 'BOOM!', '#fb923c');
-  } else if (hazard.kind === 'octopus') {
-    state.dolphin.vx = Math.max(190, state.dolphin.vx * 0.52);
-    state.dolphin.vy = Math.min(state.dolphin.vy, -120);
-    addBurst(state, hazard.x, hazard.y, ['#c084fc', '#312e81', '#0f172a'], 16, 175, 4.2);
-    addPopup(state, hazard.x, hazard.y + 30, 'TINTA! LENTO', '#e879f9');
-  } else if (hazard.kind === 'crow') {
-    state.crowBlindTimer = 2.4;
-    state.dolphin.vx = Math.max(220, state.dolphin.vx * 0.82);
-    addBurst(state, hazard.x, hazard.y, ['#1e293b', '#475569', '#f8fafc'], 14, 180, 3.6);
-    addPopup(state, hazard.x, hazard.y + 30, 'CRÁÁÁ!', '#cbd5e1');
-  } else {
-    state.dolphin.vy = -250;
-    addBurst(state, hazard.x, hazard.y, ['#fde047', '#67e8f9', '#c084fc'], 16, 190, 3.8);
-    addPopup(state, hazard.x, hazard.y + 30, 'ZAP!', '#fde047');
+  switch (hazard.kind) {
+    case 'seagull':
+      state.dolphin.vx = Math.max(195, state.dolphin.vx * 0.78);
+      state.dolphin.vy = -120;
+      state.crowBlindTimer = 1.1;
+      addBurst(state, hazard.x, hazard.y, ['#ffffff', '#cbd5e1', '#fbbf24'], 14, 175, 3.8);
+      addPopup(state, hazard.x, hazard.y + 30, 'GAIVOTA!', '#f8fafc');
+      break;
+    case 'mine':
+      state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.65);
+      state.dolphin.vy = -260;
+      addBurst(state, hazard.x, hazard.y, ['#fb923c', '#ef4444', '#94a3b8'], 18, 220, 4.4);
+      addPopup(state, hazard.x, hazard.y + 30, 'MINA!', '#fb923c');
+      break;
+    case 'tnt':
+      state.dolphin.vy = -340;
+      state.dolphin.vx = Math.max(195, state.dolphin.vx * 0.7);
+      addBurst(state, hazard.x, hazard.y, ['#fde047', '#fb923c', '#ef4444', '#ffffff'], 22, 240, 4.8);
+      addPopup(state, hazard.x, hazard.y + 34, 'BOOM!', '#fb923c');
+      break;
+    case 'drone':
+      state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.6);
+      state.dolphin.vy = -180;
+      addBurst(state, hazard.x, hazard.y, ['#38bdf8', '#fde047', '#475569'], 16, 190, 4.0);
+      addPopup(state, hazard.x, hazard.y + 30, 'DRONE!', '#7dd3fc');
+      break;
+    case 'plasma':
+      state.dolphin.vy = -280;
+      state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.62);
+      addBurst(state, hazard.x, hazard.y, ['#e879f9', '#a855f7', '#ffffff'], 20, 230, 4.6);
+      addPopup(state, hazard.x, hazard.y + 32, 'PLASMA!', '#e879f9');
+      break;
+    case 'ufo':
+      state.dolphin.vx = Math.max(170, state.dolphin.vx * 0.48);
+      state.ufoGlowTimer = 1.6;
+      addBurst(state, hazard.x, hazard.y, ['#4ade80', '#22d3ee', '#fef08a'], 18, 200, 4.2);
+      addPopup(state, hazard.x, hazard.y + 32, 'ABDUZIDO!', '#4ade80');
+      break;
+    case 'asteroid':
+      state.dolphin.vy = -350;
+      state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.72);
+      addBurst(state, hazard.x, hazard.y, ['#f97316', '#fde047', '#78350f'], 22, 240, 4.8);
+      addPopup(state, hazard.x, hazard.y + 32, 'METEORO!', '#fb923c');
+      break;
+    case 'jellyfish':
+      state.dolphin.vy = -220;
+      state.dolphin.vx = Math.max(190, state.dolphin.vx * 0.66);
+      addBurst(state, hazard.x, hazard.y, ['#f472b6', '#22d3ee', '#c084fc'], 18, 200, 4.2);
+      addPopup(state, hazard.x, hazard.y + 32, 'CHOQUE CÓSMICO!', '#f472b6');
+      break;
+    case 'thunder':
+    default:
+      state.dolphin.vy = -250;
+      addBurst(state, hazard.x, hazard.y, ['#fde047', '#67e8f9', '#c084fc'], 16, 190, 3.8);
+      addPopup(state, hazard.x, hazard.y + 30, 'ZAP!', '#fde047');
+      break;
   }
   return true;
 }
@@ -472,6 +514,7 @@ export function stepWorld(
   if (state.zapTimer > 0) state.zapTimer = Math.max(0, state.zapTimer - dt);
   if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
   if (state.crowBlindTimer > 0) state.crowBlindTimer = Math.max(0, state.crowBlindTimer - dt);
+  if (state.ufoGlowTimer > 0) state.ufoGlowTimer = Math.max(0, state.ufoGlowTimer - dt);
   if (state.zoneBannerTimer > 0) state.zoneBannerTimer = Math.max(0, state.zoneBannerTimer - dt);
   if (state.missionBannerTimer > 0) state.missionBannerTimer = Math.max(0, state.missionBannerTimer - dt);
   if (state.comboTitleTimer > 0) state.comboTitleTimer = Math.max(0, state.comboTitleTimer - dt);
@@ -568,7 +611,7 @@ export function stepWorld(
       }
     }
 
-    const targetAng = Math.max(-1.05, Math.min(1.05, Math.atan2(-d.vy, Math.max(100, d.vx))));
+    const targetAng = Math.max(-0.95, Math.min(0.95, Math.atan2(-d.vy, Math.max(100, d.vx)) * 0.65));
     d.angle += (targetAng - d.angle) * Math.min(1, dt * 11);
     d.squash += (1 - d.squash) * Math.min(1, dt * 9);
 
@@ -629,15 +672,21 @@ export function stepWorld(
     }
   }
 
+  // Per-world hazard movement patterns
   for (const hz of state.hazards) {
-    hz.y = hz.baseY + Math.sin(state.time * 2.4 + hz.phase) * (hz.kind === 'crow' ? 24 : 10);
-    if (hz.kind === 'crow') hz.x -= 65 * dt;
+    hz.y = hz.baseY + Math.sin(state.time * 2.4 + hz.phase) * (hz.kind === 'seagull' || hz.kind === 'jellyfish' ? 22 : 10);
+    if (hz.kind === 'seagull') hz.x -= 82 * dt;
+    else if (hz.kind === 'drone') hz.x -= 115 * dt;
+    else if (hz.kind === 'asteroid') {
+      hz.x -= 130 * dt;
+      hz.baseY -= 95 * dt;
+    }
     if (hz.cooldown > 0) hz.cooldown -= dt;
 
-    if (playing && !hz.hit && hz.cooldown <= 0) {
+    if ((playing || underwater) && !hz.hit && hz.cooldown <= 0) {
       if (Math.abs(d.x - hz.x) < hz.w * 0.36 + 22 && Math.abs(d.y - hz.y) < 34) {
         const damaged = applyHazardHit(state, hz);
-        if (damaged) onSfx?.(hz.kind === 'tnt' ? 'boom' : 'zap');
+        if (damaged) onSfx?.(hz.kind === 'tnt' || hz.kind === 'mine' || hz.kind === 'asteroid' ? 'boom' : 'zap');
         else onSfx?.('bounce');
       }
     }

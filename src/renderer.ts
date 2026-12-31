@@ -1,24 +1,53 @@
 import { LOGICAL_H, LOGICAL_W, worldToScreen } from './camera.ts';
 import { canClaimFortuneCookie } from './missions.ts';
 import { DOLPHIN_COLORS } from './shop.ts';
-import type { AssetKey, AssetMap, BoostKind, CameraState, GameState, SkinId } from './types.ts';
+import type {
+  AssetKey,
+  AssetMap,
+  BoostKind,
+  CameraState,
+  GameState,
+  HazardKind,
+  SkinId,
+} from './types.ts';
 import { getZoneForY, MAX_GAUGE_Y } from './zones.ts';
 
 const RAINBOW = ['#ff3b6b', '#ff9f1c', '#ffe66d', '#2ec4b6', '#3a86ff', '#a855f7'];
 const OUT = '#261c47';
 
 export const BUTTON_RECTS = {
-  play: { x: LOGICAL_W / 2 - 216, y: 266, w: 158, h: 50 },
-  shopTitle: { x: LOGICAL_W / 2 - 46, y: 266, w: 108, h: 50 },
-  recordsTitle: { x: LOGICAL_W / 2 + 74, y: 266, w: 68, h: 50 },
-  cookieTitle: { x: LOGICAL_W / 2 + 152, y: 266, w: 64, h: 50 },
-  retry: { x: LOGICAL_W / 2 - 216, y: 282, w: 164, h: 46 },
-  shopOver: { x: LOGICAL_W / 2 - 40, y: 282, w: 106, h: 46 },
-  recordsOver: { x: LOGICAL_W / 2 + 76, y: 282, w: 66, h: 46 },
-  shareOver: { x: LOGICAL_W / 2 + 152, y: 282, w: 64, h: 46 },
-  mute: { x: LOGICAL_W - 84, y: 12, w: 32, h: 32 },
-  music: { x: LOGICAL_W - 122, y: 12, w: 32, h: 32 },
-  dive: { x: LOGICAL_W - 92, y: LOGICAL_H - 64, w: 48, h: 48 },
+  play: { x: LOGICAL_W / 2 - 96, y: 282, w: 192, h: 58 },
+  shopTitle: { x: LOGICAL_W / 2 - 246, y: 288, w: 132, h: 50 },
+  recordsTitle: { x: LOGICAL_W / 2 + 114, y: 288, w: 132, h: 50 },
+  cookieTitle: { x: LOGICAL_W - 76, y: 284, w: 54, h: 54 },
+  retry: { x: LOGICAL_W / 2 - 224, y: 284, w: 170, h: 50 },
+  shopOver: { x: LOGICAL_W / 2 - 42, y: 284, w: 112, h: 50 },
+  recordsOver: { x: LOGICAL_W / 2 + 80, y: 284, w: 74, h: 50 },
+  shareOver: { x: LOGICAL_W / 2 + 164, y: 284, w: 60, h: 50 },
+  mute: { x: LOGICAL_W - 86, y: 12, w: 34, h: 34 },
+  music: { x: LOGICAL_W - 126, y: 12, w: 34, h: 34 },
+  dive: { x: LOGICAL_W - 98, y: LOGICAL_H - 68, w: 52, h: 52 },
+};
+
+const SKIN_ASSET: Record<SkinId, AssetKey> = {
+  classic: 'skin_classic',
+  halloween: 'skin_halloween',
+  natal: 'skin_natal',
+  astronaut: 'skin_astronaut',
+  pirate: 'skin_pirate',
+  narwhal: 'skin_narwhal',
+};
+
+const HAZARD_ASSET: Record<HazardKind, AssetKey> = {
+  seagull: 'hz_seagull',
+  mine: 'hz_mine',
+  thunder: 'hz_thunder',
+  tnt: 'hz_tnt',
+  drone: 'hz_drone',
+  plasma: 'hz_plasma',
+  ufo: 'hz_ufo',
+  asteroid: 'hz_asteroid',
+  jellyfish: 'hz_jellyfish',
 };
 
 const BOOST_ASSET: Record<BoostKind, AssetKey> = {
@@ -28,6 +57,43 @@ const BOOST_ASSET: Record<BoostKind, AssetKey> = {
   rocket: 'boost_rocket',
   flying_moto: 'boost_moto',
 };
+
+const CLOUD_KEYS: readonly AssetKey[] = ['cloud_1', 'cloud_2', 'cloud_3'];
+
+const FONT_DISPLAY = "'Fredoka', 'Arial Rounded MT Bold', ui-rounded, system-ui, sans-serif";
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
+}
+
+function lerpRgb(c1: [number, number, number], c2: [number, number, number], t: number): string {
+  return `rgb(${Math.round(lerp(c1[0], c2[0], t))},${Math.round(lerp(c1[1], c2[1], t))},${Math.round(lerp(c1[2], c2[2], t))})`;
+}
+
+function sampleSkyPalette(camY: number): { top: string; mid: string; bot: string } {
+  const stops: Array<[number, [number, number, number], [number, number, number], [number, number, number]]> = [
+    [-220, [2, 118, 178], [4, 78, 128], [6, 36, 68]],         // Underwater
+    [0, [56, 189, 248], [135, 222, 255], [254, 240, 215]],    // Sunny Ocean/City
+    [1300, [14, 165, 233], [96, 205, 255], [224, 242, 254]],  // Bright Sky
+    [3200, [26, 27, 82], [68, 56, 152], [96, 165, 250]],      // Stratosphere Twilight
+    [5600, [14, 8, 46], [42, 18, 92], [76, 29, 149]],         // Outer Space
+    [8800, [20, 6, 48], [88, 28, 135], [190, 24, 93]],        // Candy Galaxy
+  ];
+  if (camY <= stops[0][0]) {
+    const [, t, m, b] = stops[0];
+    return { top: `rgb(${t})`, mid: `rgb(${m})`, bot: `rgb(${b})` };
+  }
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    const [y0, t0, m0, b0] = stops[i];
+    const [y1, t1, m1, b1] = stops[i + 1];
+    if (camY <= y1) {
+      const f = (camY - y0) / (y1 - y0);
+      return { top: lerpRgb(t0, t1, f), mid: lerpRgb(m0, m1, f), bot: lerpRgb(b0, b1, f) };
+    }
+  }
+  const [, t, m, b] = stops[stops.length - 1];
+  return { top: `rgb(${t})`, mid: `rgb(${m})`, bot: `rgb(${b})` };
+}
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
@@ -39,55 +105,137 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function drawSkyBackdrop(
+function drawCandyButton(
+  ctx: CanvasRenderingContext2D,
+  rect: { x: number; y: number; w: number; h: number },
+  label: string,
+  topCol: string,
+  botCol: string,
+  shadowCol: string,
+  textCol = '#ffffff',
+  fontSize = 18,
+  pulse = 1,
+): void {
+  const { x, y, w, h } = rect;
+  const r = h * 0.44;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.scale(pulse, pulse);
+
+  // Outer drop shadow
+  ctx.fillStyle = 'rgba(15,23,42,0.28)';
+  roundRect(ctx, -w / 2, -h / 2 + 5, w, h, r);
+  ctx.fill();
+
+  // Bottom 3D bevel lip
+  ctx.fillStyle = shadowCol;
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3.5;
+  roundRect(ctx, -w / 2, -h / 2 + 3, w, h, r);
+  ctx.fill();
+  ctx.stroke();
+
+  // Main glossy face
+  const fg = ctx.createLinearGradient(0, -h / 2, 0, h / 2 - 4);
+  fg.addColorStop(0, topCol);
+  fg.addColorStop(1, botCol);
+  ctx.fillStyle = fg;
+  roundRect(ctx, -w / 2, -h / 2 - 2, w, h - 4, r);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top gloss shine
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  roundRect(ctx, -w / 2 + 12, -h / 2 + 3, w - 24, (h - 4) * 0.34, r * 0.6);
+  ctx.fill();
+
+  // Bold cartoon text
+  ctx.font = `700 ${fontSize}px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = textCol === OUT ? 'rgba(255,255,255,0.5)' : OUT;
+  ctx.strokeText(label, 0, -2);
+  ctx.fillStyle = textCol;
+  ctx.fillText(label, 0, -2);
+
+  ctx.restore();
+}
+
+function drawDonutPlanet(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  frostColor: string,
+  ringColor: string,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.24);
+  // Back ring
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = r * 0.24;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.85, r * 0.42, 0, Math.PI, Math.PI * 2);
+  ctx.stroke();
+  // Donut planet body
+  ctx.fillStyle = '#f3b768';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = frostColor;
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.08, r * 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  // Hole
+  ctx.fillStyle = '#2e1065';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Front ring
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = r * 0.24;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.85, r * 0.42, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSeamlessBiomes(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   assets: AssetMap,
+  cam: CameraState,
 ): void {
-  const camY = state.camera.y;
-  const camX = state.camera.x;
-  const skyMidBlend = Math.max(0, Math.min(1, (camY - 900) / 900)) * (1 - Math.max(0, Math.min(1, (camY - 3100) / 1100)));
-  const stratBlend = Math.max(0, Math.min(1, (camY - 2600) / 1100)) * (1 - Math.max(0, Math.min(1, (camY - 5200) / 1300)));
-  const spaceBlend = Math.max(0, Math.min(1, (camY - 4700) / 1500));
-  const galaxyBlend = Math.max(0, Math.min(1, (camY - 7600) / 1200));
+  const camY = cam.y;
+  const camX = cam.x;
 
-  const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-  if (camY < -20) {
-    g.addColorStop(0, '#0284c7');
-    g.addColorStop(1, '#082f49');
-  } else {
-    g.addColorStop(0, '#0ea5e9');
-    g.addColorStop(1, '#bae6fd');
-  }
-  ctx.fillStyle = g;
+  // 1) Continuous RGB vertical gradient sky (ZERO hard edges ever!)
+  const pal = sampleSkyPalette(camY);
+  const bg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+  bg.addColorStop(0, pal.top);
+  bg.addColorStop(0.55, pal.mid);
+  bg.addColorStop(1, pal.bot);
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // Cidade (0-1100)
-  const cityImg = assets.bg_city_sky;
-  if (cityImg && cityImg.complete && cityImg.naturalWidth > 0 && spaceBlend < 0.98) {
+  // 2) Bright Sun + soft beams in low/mid sky
+  const sunAlpha = Math.max(0, Math.min(1, 1 - (camY - 1900) / 1400));
+  if (sunAlpha > 0.02 && camY > -150) {
     ctx.save();
-    ctx.globalAlpha = 1 - spaceBlend;
-    const sc = Math.max(LOGICAL_W / cityImg.naturalWidth, LOGICAL_H / cityImg.naturalHeight) * 1.1;
-    const dw = cityImg.naturalWidth * sc;
-    const dh = cityImg.naturalHeight * sc;
-    const offX = ((camX * 0.1) % dw + dw) % dw;
-    const horizonShift = Math.min(dh * 0.72, Math.max(0, camY * 0.18));
-    const dy = LOGICAL_H - dh + horizonShift;
-    ctx.drawImage(cityImg, -offX, dy, dw, dh);
-    ctx.drawImage(cityImg, dw - offX - 1, dy, dw, dh);
-    ctx.restore();
-  }
-
-  // Céu (1100-2900)
-  if (skyMidBlend > 0.03) {
-    ctx.save();
-    ctx.globalAlpha = skyMidBlend;
-    ctx.save();
-    ctx.translate(LOGICAL_W * 0.82, 72);
-    ctx.rotate(state.time * 0.1);
-    ctx.fillStyle = 'rgba(255, 248, 196, 0.16)';
-    for (let i = 0; i < 8; i += 1) {
-      ctx.rotate((Math.PI * 2) / 8);
+    ctx.globalAlpha = sunAlpha;
+    const sunX = LOGICAL_W * 0.78;
+    const sunY = 74 + Math.max(0, camY * 0.04);
+    ctx.translate(sunX, sunY);
+    ctx.rotate(state.time * 0.08);
+    ctx.fillStyle = 'rgba(255, 250, 205, 0.16)';
+    for (let i = 0; i < 10; i += 1) {
+      ctx.rotate((Math.PI * 2) / 10);
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(-16, -240);
@@ -96,154 +244,201 @@ function drawSkyBackdrop(
       ctx.fill();
     }
     ctx.restore();
-    const bx = (((LOGICAL_W + 140) - ((camX * 0.14) % (LOGICAL_W + 260))) + (LOGICAL_W + 260)) % (LOGICAL_W + 260) - 80;
-    const by = 115 + Math.sin(state.time * 1.2) * 10;
-    ctx.strokeStyle = OUT;
-    ctx.lineWidth = 2;
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(bx - 6, by + 28, 12, 9);
-    ctx.strokeRect(bx - 6, by + 28, 12, 9);
-    ctx.fillStyle = '#ff5d8f';
+    const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 68);
+    sg.addColorStop(0, `rgba(255,252,220,${sunAlpha})`);
+    sg.addColorStop(0.45, `rgba(254,240,138,${sunAlpha * 0.75})`);
+    sg.addColorStop(1, 'rgba(254,240,138,0)');
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(bx, by, 18, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 68, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.ellipse(bx, by, 8, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    for (let i = 0; i < 5; i += 1) {
-      const px = (((i * 220 - camX * (0.12 + (i % 2) * 0.08)) % (LOGICAL_W + 220)) + (LOGICAL_W + 220)) % (LOGICAL_W + 220) - 90;
-      const py = 65 + (i % 3) * 105;
+  }
+
+  // 3) Seamless Rainbow Arch in Sky (visible between 150..2400)
+  const rainbowAlpha =
+    Math.max(0, Math.min(1, (camY + 60) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 2100) / 900)));
+  if (rainbowAlpha > 0.03) {
+    ctx.save();
+    ctx.globalAlpha = rainbowAlpha * 0.34;
+    const rcx = (((LOGICAL_W * 0.55 - camX * 0.04) % (LOGICAL_W + 460)) + (LOGICAL_W + 460)) % (LOGICAL_W + 460) - 230;
+    const rcy = worldToScreen(camX, 40, cam).y + Math.min(200, camY * 0.14);
+    RAINBOW.forEach((col, i) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.arc(px - 20, py + 6, 18, 0, Math.PI * 2);
-      ctx.arc(px, py - 4, 24, 0, Math.PI * 2);
-      ctx.arc(px + 24, py + 6, 17, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(rcx, rcy, 290 - i * 10, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // 4) Soft far-parallax Sky Whale clouds floating transparently (no square tiles!)
+  const farCloudAlpha = Math.max(0, Math.min(0.42, 1 - (camY - 2400) / 1500));
+  if (farCloudAlpha > 0.04 && camY > -80) {
+    ctx.save();
+    ctx.globalAlpha = farCloudAlpha;
+    for (let i = 0; i < 5; i += 1) {
+      const ck = assets[CLOUD_KEYS[i % 3]];
+      const span = LOGICAL_W + 300;
+      const px = (((i * 235 - camX * (0.09 + (i % 2) * 0.05)) % span) + span) % span - 150;
+      const py = (((i * 92 + camY * (0.06 + (i % 2) * 0.04)) % (LOGICAL_H + 140)) + (LOGICAL_H + 140)) % (LOGICAL_H + 140) - 70;
+      if (ck && ck.complete && ck.naturalWidth > 0) {
+        const w = 128 + (i % 3) * 34;
+        const h = (ck.naturalHeight / ck.naturalWidth) * w;
+        ctx.drawImage(ck, px, py, w, h);
+      }
     }
     ctx.restore();
   }
 
-  // Estratosfera (2900-5200)
-  if (stratBlend > 0.02) {
+  // 5) Seamless Looping Coastal City Skyline anchored directly to worldY = 0 (transparent sky above!)
+  const horizonY = worldToScreen(camX, 0, cam).y;
+  if (horizonY > -80 && horizonY < LOGICAL_H + 220) {
+    const cityColors = ['#f9a8d4', '#fde68a', '#bae6fd', '#c4b5fd', '#86efac', '#fdba74'];
+    const tileW = 360;
+    const parallaxX = ((camX * 0.22) % tileW + tileW) % tileW;
     ctx.save();
-    ctx.globalAlpha = stratBlend;
-    const sg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-    sg.addColorStop(0, '#0f172a');
-    sg.addColorStop(0.55, '#312e81');
-    sg.addColorStop(1, '#3b82f6');
-    ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    for (let copy = -1; copy <= Math.ceil(LOGICAL_W / tileW) + 1; copy += 1) {
+      const bx0 = copy * tileW - parallaxX;
+      // Distant pastel hills
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.moveTo(bx0, horizonY);
+      ctx.quadraticCurveTo(bx0 + 90, horizonY - 68, bx0 + 185, horizonY - 22);
+      ctx.quadraticCurveTo(bx0 + 275, horizonY - 82, bx0 + tileW, horizonY);
+      ctx.closePath();
+      ctx.fill();
 
-    const aur = ctx.createLinearGradient(0, 40, LOGICAL_W, 170);
-    aur.addColorStop(0, 'rgba(45,212,191,0.28)');
-    aur.addColorStop(0.5, 'rgba(168,85,247,0.34)');
-    aur.addColorStop(1, 'rgba(56,189,248,0.26)');
+      // Colorful coastal buildings
+      const buildings = [
+        [18, 42, 62], [68, 36, 92], [112, 48, 56], [168, 38, 108],
+        [214, 44, 72], [266, 36, 84], [308, 40, 52],
+      ];
+      buildings.forEach(([ox, bw, bh], idx) => {
+        const bx = bx0 + ox;
+        const by = horizonY - bh * cam.zoom;
+        ctx.fillStyle = cityColors[idx % cityColors.length];
+        ctx.strokeStyle = 'rgba(38,28,71,0.45)';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, bw, bh * cam.zoom + 8);
+        ctx.strokeRect(bx, by, bw, bh * cam.zoom + 8);
+        // Cute lit windows
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        for (let wy = by + 10; wy < horizonY - 12; wy += 16) {
+          for (let wx = bx + 7; wx < bx + bw - 10; wx += 12) {
+            ctx.fillRect(wx, wy, 6, 8);
+          }
+        }
+      });
+    }
+    ctx.restore();
+  }
+
+  // 6) Stratosphere: Curved Cyan Earth Horizon + Aurora Borealis (2400..5600)
+  const auroraAlpha =
+    Math.max(0, Math.min(1, (camY - 2200) / 1000)) * (1 - Math.max(0, Math.min(1, (camY - 5600) / 1200)));
+  if (auroraAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = auroraAlpha;
+    const aur = ctx.createLinearGradient(0, 30, LOGICAL_W, 180);
+    aur.addColorStop(0, 'rgba(45,212,191,0.34)');
+    aur.addColorStop(0.5, 'rgba(168,85,247,0.38)');
+    aur.addColorStop(1, 'rgba(56,189,248,0.3)');
     ctx.fillStyle = aur;
     ctx.beginPath();
-    ctx.moveTo(0, 120);
+    ctx.moveTo(0, 130);
     for (let x = 0; x <= LOGICAL_W; x += 28) {
-      ctx.lineTo(x, 78 + Math.sin(x * 0.015 + state.time * 1.4) * 20);
+      ctx.lineTo(x, 82 + Math.sin(x * 0.015 + state.time * 1.4) * 22);
     }
     for (let x = LOGICAL_W; x >= 0; x -= 28) {
-      ctx.lineTo(x, 148 + Math.sin(x * 0.018 + state.time * 1.1 + 1.4) * 16);
+      ctx.lineTo(x, 165 + Math.sin(x * 0.018 + state.time * 1.1 + 1.4) * 18);
     }
     ctx.closePath();
     ctx.fill();
 
+    // Glowing curved Earth atmospheric limb
+    const limbDrop = Math.max(0, (camY - 2800) * 0.08);
     ctx.strokeStyle = 'rgba(125,211,252,0.85)';
     ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.arc(LOGICAL_W * 0.5, LOGICAL_H + 380, 445, Math.PI * 1.24, Math.PI * 1.76);
+    ctx.arc(LOGICAL_W * 0.5, LOGICAL_H + 380 + limbDrop, 445, Math.PI * 1.22, Math.PI * 1.78);
     ctx.stroke();
-
-    const sx = (((LOGICAL_W + 120) - ((camX * 0.16) % (LOGICAL_W + 240))) + (LOGICAL_W + 240)) % (LOGICAL_W + 240) - 60;
-    const sy = 102 + Math.sin(state.time * 2) * 8;
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(-0.22);
-    ctx.strokeStyle = OUT;
-    ctx.lineWidth = 2;
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(-30, -6, 18, 12);
-    ctx.strokeRect(-30, -6, 18, 12);
-    ctx.fillRect(12, -6, 18, 12);
-    ctx.strokeRect(12, -6, 18, 12);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(-10, -8, 20, 16);
-    ctx.strokeRect(-10, -8, 20, 16);
-    ctx.restore();
     ctx.restore();
   }
 
-  // Espaço (5200-8200)
-  const spaceImg = assets.bg_space;
-  if (spaceImg && spaceImg.complete && spaceImg.naturalWidth > 0 && spaceBlend > 0.01) {
+  // 7) Space & Candy Galaxy: Stars + Shooting Stars + Ringed Donut-Planets!
+  if (camY > 2300) {
+    const starAlpha = Math.max(0, Math.min(1, (camY - 2300) / 1800));
     ctx.save();
-    ctx.globalAlpha = spaceBlend;
-    const sc = Math.max(LOGICAL_W / spaceImg.naturalWidth, LOGICAL_H / spaceImg.naturalHeight);
-    const dw = spaceImg.naturalWidth * sc;
-    const dh = spaceImg.naturalHeight * sc;
-    const offX = ((camX * 0.05) % dw + dw) % dw;
-    const dy = (LOGICAL_H - dh) * 0.5;
-    ctx.drawImage(spaceImg, -offX, dy, dw, dh);
-    ctx.drawImage(spaceImg, dw - offX - 1, dy, dw, dh);
-    ctx.restore();
-  }
-
-  // Galáxia (8200+)
-  if (galaxyBlend > 0.02) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = galaxyBlend * 0.42;
-    const gg = ctx.createRadialGradient(LOGICAL_W * 0.3, LOGICAL_H * 0.3, 20, LOGICAL_W * 0.3, LOGICAL_H * 0.3, 280);
-    gg.addColorStop(0, 'rgba(236,72,153,0.7)');
-    gg.addColorStop(1, 'rgba(236,72,153,0)');
-    ctx.fillStyle = gg;
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    const gg2 = ctx.createRadialGradient(LOGICAL_W * 0.72, LOGICAL_H * 0.65, 20, LOGICAL_W * 0.72, LOGICAL_H * 0.65, 260);
-    gg2.addColorStop(0, 'rgba(34,211,238,0.65)');
-    gg2.addColorStop(1, 'rgba(34,211,238,0)');
-    ctx.fillStyle = gg2;
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    ctx.restore();
-  }
-
-  if (camY > 2500) {
-    const starAlpha = Math.max(0, Math.min(1, (camY - 2500) / 2000));
-    ctx.save();
-    for (let i = 0; i < 48; i += 1) {
-      const sx = (((i * 197 - camX * (0.08 + (i % 3) * 0.05)) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
-      const sy = (((i * 83 + camY * (0.08 + (i % 3) * 0.04)) % LOGICAL_H) + LOGICAL_H) % LOGICAL_H;
-      const a = starAlpha * (0.4 + 0.6 * Math.sin(state.time * 3.8 + i));
-      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+    for (let i = 0; i < 64; i += 1) {
+      const sx = (((i * 197 - camX * (0.06 + (i % 3) * 0.04)) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
+      const sy = (((i * 83 + camY * (0.06 + (i % 3) * 0.04)) % LOGICAL_H) + LOGICAL_H) % LOGICAL_H;
+      const a = starAlpha * (0.4 + 0.6 * Math.sin(state.time * 3.6 + i));
+      ctx.fillStyle = i % 5 === 0 ? `rgba(254,240,138,${a.toFixed(3)})` : `rgba(255,255,255,${a.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 1 + (i % 3) * 0.75, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (spaceBlend > 0.35) {
-      const shootPhase = (state.time * 0.45) % 1;
-      if (shootPhase < 0.28) {
-        const sp = shootPhase / 0.28;
-        const shx = LOGICAL_W - sp * (LOGICAL_W + 140);
-        const shy = 36 + sp * 135;
-        const sg = ctx.createLinearGradient(shx, shy, shx + 64, shy - 22);
+    // Shooting stars / rainbow comets
+    if (camY > 4500) {
+      const p = (state.time * 0.42) % 1;
+      if (p < 0.34) {
+        const sp = p / 0.34;
+        const shx = LOGICAL_W + 60 - sp * (LOGICAL_W + 220);
+        const shy = 34 + sp * 140;
+        const sg = ctx.createLinearGradient(shx, shy, shx + 76, shy - 26);
         sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+        sg.addColorStop(0.4, camY > 7400 ? 'rgba(244,114,182,0.7)' : 'rgba(125,211,252,0.7)');
         sg.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.strokeStyle = sg;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(shx, shy);
-        ctx.lineTo(shx + 64, shy - 22);
+        ctx.lineTo(shx + 76, shy - 26);
         ctx.stroke();
       }
     }
     ctx.restore();
   }
 
-  // Wind lines during Sugar Rush or Fast Dive
+  // Space ringed planets & Candy Galaxy Donut-Planets
+  if (camY > 4400) {
+    const pAlpha = Math.max(0, Math.min(1, (camY - 4400) / 1400));
+    ctx.save();
+    ctx.globalAlpha = pAlpha;
+    const span = LOGICAL_W + 320;
+    const px1 = (((LOGICAL_W * 0.76 - camX * 0.05) % span) + span) % span - 160;
+    const py1 = 105 + Math.sin(state.time * 0.5) * 8;
+    drawDonutPlanet(ctx, px1, py1, 34, '#f472b6', '#fde047');
+
+    if (camY > 6800) {
+      const px2 = (((LOGICAL_W * 0.25 - camX * 0.07) % span) + span) % span - 160;
+      const py2 = 225 + Math.cos(state.time * 0.4) * 10;
+      drawDonutPlanet(ctx, px2, py2, 26, '#a855f7', '#22d3ee');
+    }
+    ctx.restore();
+  }
+
+  // Candy Galaxy nebula glow blooms
+  if (camY > 7200) {
+    const ga = Math.max(0, Math.min(0.45, (camY - 7200) / 1600));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = ga;
+    const n1 = ctx.createRadialGradient(LOGICAL_W * 0.3, LOGICAL_H * 0.35, 20, LOGICAL_W * 0.3, LOGICAL_H * 0.35, 260);
+    n1.addColorStop(0, 'rgba(236,72,153,0.75)');
+    n1.addColorStop(1, 'rgba(236,72,153,0)');
+    ctx.fillStyle = n1;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    const n2 = ctx.createRadialGradient(LOGICAL_W * 0.74, LOGICAL_H * 0.65, 20, LOGICAL_W * 0.74, LOGICAL_H * 0.65, 260);
+    n2.addColorStop(0, 'rgba(34,211,238,0.7)');
+    n2.addColorStop(1, 'rgba(34,211,238,0)');
+    ctx.fillStyle = n2;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.restore();
+  }
+
+  // Wind lines for Sugar Rush / Fast Dive
   if (state.rushTimer > 0 || state.diving) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -254,17 +449,11 @@ function drawSkyBackdrop(
       if (state.diving) {
         const x = (i * 93 + 30) % LOGICAL_W;
         const y = p * (LOGICAL_H + 80) - 40;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 54);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 54); ctx.stroke();
       } else {
         const x = LOGICAL_W + 90 - p * (LOGICAL_W + 240);
         const y = ((i * 59 + p * 190) % (LOGICAL_H + 80)) - 40;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 74, y - 34);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 74, y - 34); ctx.stroke();
       }
     }
     ctx.restore();
@@ -278,13 +467,12 @@ function drawOceanAndUnderwater(
 ): void {
   const surface = worldToScreen(cam.x, 0, cam);
   if (surface.y >= LOGICAL_H + 40) return;
-
   const waterTop = Math.max(-40, surface.y);
   ctx.save();
 
   const wg = ctx.createLinearGradient(0, waterTop, 0, LOGICAL_H);
-  wg.addColorStop(0, 'rgba(14, 165, 233, 0.86)');
-  wg.addColorStop(0.45, 'rgba(3, 105, 161, 0.94)');
+  wg.addColorStop(0, 'rgba(34, 211, 238, 0.85)');
+  wg.addColorStop(0.45, 'rgba(2, 132, 199, 0.94)');
   wg.addColorStop(1, 'rgba(8, 47, 73, 0.98)');
   ctx.fillStyle = wg;
   ctx.beginPath();
@@ -298,7 +486,7 @@ function drawOceanAndUnderwater(
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)';
   ctx.lineWidth = 4 * cam.zoom;
   ctx.beginPath();
   for (let sx = 0; sx <= LOGICAL_W + 24; sx += 24) {
@@ -310,127 +498,89 @@ function drawOceanAndUnderwater(
   ctx.stroke();
 
   if (state.mode === 'underwater') {
+    // Colorful cartoon coral reef floor
+    const reefSpan = 240;
+    const rOff = ((cam.x * 0.45) % reefSpan + reefSpan) % reefSpan;
+    for (let copy = -1; copy <= Math.ceil(LOGICAL_W / reefSpan) + 1; copy += 1) {
+      const rx = copy * reefSpan - rOff;
+      ctx.fillStyle = '#0f766e';
+      ctx.beginPath();
+      ctx.ellipse(rx + 60, LOGICAL_H - 6, 70, 26, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(rx + 140, LOGICAL_H - 18, 16, 0, Math.PI * 2);
+      ctx.arc(rx + 160, LOGICAL_H - 26, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(rx + 205, LOGICAL_H - 16, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Light shafts + geyser
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 6; i += 1) {
-      const rx = ((i * 190 - cam.x * 0.25) % (LOGICAL_W + 200) + (LOGICAL_W + 200)) % (LOGICAL_W + 200) - 80;
-      ctx.fillStyle = 'rgba(125,211,252,0.12)';
+      const rx = (((i * 190 - cam.x * 0.25) % (LOGICAL_W + 200)) + (LOGICAL_W + 200)) % (LOGICAL_W + 200) - 80;
+      ctx.fillStyle = 'rgba(125,211,252,0.14)';
       ctx.beginPath();
       ctx.moveTo(rx, surface.y);
-      ctx.lineTo(rx + 60, surface.y);
+      ctx.lineTo(rx + 56, surface.y);
       ctx.lineTo(rx - 20, LOGICAL_H);
-      ctx.lineTo(rx - 90, LOGICAL_H);
+      ctx.lineTo(rx - 86, LOGICAL_H);
       ctx.closePath();
       ctx.fill();
     }
     const gPos = worldToScreen(state.geyserX, -110, cam);
     if (gPos.x > -40 && gPos.x < LOGICAL_W + 40) {
-      ctx.fillStyle = 'rgba(34,211,238,0.65)';
+      ctx.fillStyle = 'rgba(34,211,238,0.68)';
       ctx.fillRect(gPos.x - 16, surface.y, 32, LOGICAL_H - surface.y);
     }
   }
   ctx.restore();
 }
 
-function drawSkinAccessory(
-  ctx: CanvasRenderingContext2D,
-  skin: SkinId,
-  w: number,
-  h: number,
-): void {
-  if (skin === 'classic') return;
-  ctx.save();
-  ctx.strokeStyle = OUT;
-  ctx.lineWidth = 2.2;
-  if (skin === 'sneakers') {
-    ctx.fillStyle = '#ff3b6b';
-    roundRect(ctx, -18, h * 0.22, 22, 11, 5);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-16, h * 0.22 + 8, 18, 3);
-    ctx.fillStyle = '#fde047';
-    roundRect(ctx, 6, h * 0.19, 20, 10, 5);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(8, h * 0.19 + 7, 16, 3);
-  } else if (skin === 'aviator') {
-    ctx.fillStyle = '#0f172a';
-    roundRect(ctx, w * 0.16, -h * 0.34, 16, 9, 4);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(125,211,252,0.6)';
-    ctx.fillRect(w * 0.18, -h * 0.32, 6, 4);
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.05, -h * 0.02);
-    ctx.quadraticCurveTo(-w * 0.14, -h * 0.22, -w * 0.34, -h * 0.14);
-    ctx.stroke();
-  } else if (skin === 'astronaut') {
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(w * 0.24, -h * 0.14, 24, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath();
-    ctx.ellipse(w * 0.16, -h * 0.3, 6, 3, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (skin === 'narwhal') {
-    ctx.fillStyle = '#fef3c7';
-    ctx.strokeStyle = OUT;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.36, -h * 0.22);
-    ctx.lineTo(w * 0.72, -h * 0.42);
-    ctx.lineTo(w * 0.4, -h * 0.12);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function drawLaunchMeter(ctx: CanvasRenderingContext2D, state: GameState): void {
   const power = Math.max(0, Math.sin(state.launchPhase));
-  const mx = LOGICAL_W * 0.5 - 120;
+  const mx = LOGICAL_W * 0.5 - 125;
   const my = 148;
-  const mw = 240;
-  const mh = 22;
+  const mw = 250;
+  const mh = 26;
 
   ctx.save();
-  ctx.font = '900 18px system-ui, -apple-system, sans-serif';
+  ctx.font = `700 22px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6;
   ctx.strokeStyle = OUT;
-  ctx.strokeText('TOQUE PARA LANÇAR!', LOGICAL_W / 2, my - 20);
+  ctx.strokeText('TOQUE PARA LANÇAR!', LOGICAL_W / 2, my - 22);
   ctx.fillStyle = '#fde047';
-  ctx.fillText('TOQUE PARA LANÇAR!', LOGICAL_W / 2, my - 20);
+  ctx.fillText('TOQUE PARA LANÇAR!', LOGICAL_W / 2, my - 22);
 
-  // Meter background
-  ctx.fillStyle = 'rgba(20,16,46,0.82)';
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.4;
-  roundRect(ctx, mx, my, mw, mh, 11);
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3.5;
+  roundRect(ctx, mx, my, mw, mh, 13);
   ctx.fill();
   ctx.stroke();
 
-  // Sweet-spot highlight band (0.82..1.0)
-  ctx.fillStyle = 'rgba(34,197,94,0.45)';
-  roundRect(ctx, mx + mw * 0.82, my + 2, mw * 0.16, mh - 4, 8);
+  ctx.fillStyle = 'rgba(34,197,94,0.35)';
+  roundRect(ctx, mx + mw * 0.82, my + 3, mw * 0.16, mh - 6, 9);
   ctx.fill();
 
-  // Animated fill bar
   const fg = ctx.createLinearGradient(mx, 0, mx + mw, 0);
   fg.addColorStop(0, '#38bdf8');
   fg.addColorStop(0.65, '#facc15');
   fg.addColorStop(1, '#22c55e');
   ctx.fillStyle = fg;
-  roundRect(ctx, mx + 3, my + 3, Math.max(8, (mw - 6) * power), mh - 6, 8);
+  roundRect(ctx, mx + 4, my + 4, Math.max(10, (mw - 8) * power), mh - 8, 9);
   ctx.fill();
 
-  // Indicator needle
-  const nx = mx + 3 + (mw - 6) * power;
+  const nx = mx + 4 + (mw - 8) * power;
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(nx - 2, my - 4, 4, mh + 8);
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2;
+  ctx.fillRect(nx - 3, my - 5, 6, mh + 10);
+  ctx.strokeRect(nx - 3, my - 5, 6, mh + 10);
   ctx.restore();
 }
 
@@ -457,13 +607,13 @@ function drawEdgeRadar(ctx: CanvasRenderingContext2D, state: GameState, cam: Cam
     const px = Math.max(26, Math.min(LOGICAL_W - 52, bestSpecial.x));
     const py = Math.max(66, Math.min(LOGICAL_H - 26, bestSpecial.y));
     ctx.save();
-    ctx.fillStyle = 'rgba(20,16,46,0.82)';
-    ctx.strokeStyle = bestSpecial.color;
-    ctx.lineWidth = 2;
-    roundRect(ctx, px - 16, py - 16, 32, 32, 16);
+    ctx.fillStyle = '#fff7e6';
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 3;
+    roundRect(ctx, px - 17, py - 17, 34, 34, 17);
     ctx.fill();
     ctx.stroke();
-    ctx.font = '16px system-ui, sans-serif';
+    ctx.font = '17px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(bestSpecial.label, px, py + 1);
@@ -473,13 +623,13 @@ function drawEdgeRadar(ctx: CanvasRenderingContext2D, state: GameState, cam: Cam
 
 function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameState): void {
   const gx = LOGICAL_W - 24;
-  const gy = 58;
-  const gh = LOGICAL_H - 92;
+  const gy = 60;
+  const gh = LOGICAL_H - 96;
   ctx.save();
-  ctx.fillStyle = 'rgba(20,16,46,0.72)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
-  ctx.lineWidth = 1.4;
-  roundRect(ctx, gx - 6, gy, 12, gh, 6);
+  ctx.fillStyle = 'rgba(255,247,230,0.92)';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, gx - 7, gy, 14, gh, 7);
   ctx.fill();
   ctx.stroke();
 
@@ -490,9 +640,9 @@ function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameSta
   fg.addColorStop(0.84, '#f472b6');
   fg.addColorStop(1, '#fde047');
   const ratio = Math.max(0, Math.min(1, state.dolphin.y / MAX_GAUGE_Y));
-  const fillH = Math.max(8, gh * ratio);
+  const fillH = Math.max(8, (gh - 4) * ratio);
   ctx.fillStyle = fg;
-  roundRect(ctx, gx - 4, gy + gh - fillH, 8, fillH, 4);
+  roundRect(ctx, gx - 4.5, gy + gh - 2 - fillH, 9, fillH, 4.5);
   ctx.fill();
 
   const milestones: Array<[number, string]> = [
@@ -508,19 +658,61 @@ function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameSta
   for (const [my, icon] of milestones) {
     const r = Math.max(0, Math.min(1, my / MAX_GAUGE_Y));
     const py = gy + gh - gh * r;
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(gx - 9, py - 0.5, 4, 1);
-    ctx.fillText(icon, gx - 11, py);
+    ctx.fillText(icon, gx - 12, py);
   }
 
   const dy = gy + gh - gh * ratio;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#38bdf8';
   ctx.strokeStyle = OUT;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(gx, dy, 7, 0, Math.PI * 2);
+  ctx.arc(gx, dy, 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+export function renderLoading(
+  ctx: CanvasRenderingContext2D,
+  loaded: number,
+  total: number,
+  canvasW: number,
+  canvasH: number,
+): void {
+  ctx.save();
+  ctx.setTransform(canvasW / LOGICAL_W, 0, 0, canvasH / LOGICAL_H, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+  g.addColorStop(0, '#38bdf8');
+  g.addColorStop(1, '#bae6fd');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  ctx.font = `700 32px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = OUT;
+  ctx.strokeText('SKY DOLPHIN', LOGICAL_W / 2, LOGICAL_H / 2 - 36);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('SKY DOLPHIN', LOGICAL_W / 2, LOGICAL_H / 2 - 36);
+
+  const bw = 260;
+  const bh = 22;
+  const bx = LOGICAL_W / 2 - bw / 2;
+  const by = LOGICAL_H / 2 + 4;
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3;
+  roundRect(ctx, bx, by, bw, bh, 11);
+  ctx.fill();
+  ctx.stroke();
+  const frac = Math.max(0.08, Math.min(1, loaded / Math.max(1, total)));
+  ctx.fillStyle = '#22c55e';
+  roundRect(ctx, bx + 4, by + 4, (bw - 8) * frac, bh - 8, 7);
+  ctx.fill();
+
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  ctx.fillStyle = OUT;
+  ctx.fillText(`Carregando... ${Math.round(frac * 100)}%`, LOGICAL_W / 2, by + 40);
   ctx.restore();
 }
 
@@ -541,14 +733,14 @@ export function renderGame(
     ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
   }
 
-  drawSkyBackdrop(ctx, state, assets);
+  drawSeamlessBiomes(ctx, state, assets, cam);
   const z = cam.zoom;
 
-  // Clouds
-  const cImg = assets.cloud_bouncy;
+  // Clouds (3 real Sky Whale pastel variations!)
   for (const c of state.clouds) {
     const sp = worldToScreen(c.x, c.y, cam);
     if (sp.x < -160 || sp.x > LOGICAL_W + 160 || sp.y < -120 || sp.y > LOGICAL_H + 120) continue;
+    const cImg = assets[CLOUD_KEYS[c.variant % 3]];
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.scale((1 + c.squish * 0.16) * z, (1 - c.squish * 0.22) * z);
@@ -571,14 +763,10 @@ export function renderGame(
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 18, rg.r, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 18, rg.r, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
@@ -599,18 +787,20 @@ export function renderGame(
     ctx.restore();
   }
 
-  // Hazards
+  // World-exclusive Hazards & Animals (9 illustrated sprites!)
   for (const hz of state.hazards) {
     if (hz.hit) continue;
     const sp = worldToScreen(hz.x, hz.y, cam);
-    if (sp.x < -130 || sp.x > LOGICAL_W + 130 || sp.y < -120 || sp.y > LOGICAL_H + 120) continue;
-    const key: AssetKey =
-      hz.kind === 'tnt' ? 'tnt_hazard' : hz.kind === 'octopus' ? 'octopus' : hz.kind === 'crow' ? 'crow' : 'thundercloud';
-    const im = assets[key];
+    if (sp.x < -140 || sp.x > LOGICAL_W + 140 || sp.y < -140 || sp.y > LOGICAL_H + 140) continue;
+    const im = assets[HAZARD_ASSET[hz.kind]];
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.scale(z, z);
-    if (hz.kind === 'tnt') ctx.rotate(Math.sin(state.time * 3.8 + hz.phase) * 0.12);
+    if (hz.kind === 'tnt' || hz.kind === 'mine') {
+      ctx.rotate(Math.sin(state.time * 3.5 + hz.phase) * 0.14);
+    } else if (hz.kind === 'asteroid') {
+      ctx.rotate(state.time * 1.4 + hz.phase);
+    }
     if (im && im.complete && im.naturalWidth > 0) {
       const h = (im.naturalHeight / im.naturalWidth) * hz.w;
       ctx.drawImage(im, -hz.w / 2, -h / 2, hz.w, h);
@@ -631,13 +821,11 @@ export function renderGame(
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 38);
-      glow.addColorStop(0, it.kind === 'rainbow' ? 'rgba(255,230,109,0.88)' : 'rgba(253,224,71,0.7)');
-      glow.addColorStop(0.55, 'rgba(244,114,182,0.38)');
+      glow.addColorStop(0, it.kind === 'rainbow' ? 'rgba(255,230,109,0.88)' : 'rgba(253,224,71,0.72)');
+      glow.addColorStop(0.55, 'rgba(244,114,182,0.4)');
       glow.addColorStop(1, 'rgba(56,189,248,0)');
       ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 38, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     ctx.rotate(Math.sin(state.time * 2.8 + it.phase) * 0.13);
@@ -663,7 +851,7 @@ export function renderGame(
       RAINBOW.forEach((col, idx) => {
         ctx.strokeStyle = col;
         ctx.lineWidth = 6 * z;
-        ctx.globalAlpha = 0.8;
+        ctx.globalAlpha = 0.82;
         ctx.beginPath();
         const off = (idx - 2.5) * 4.5 * z;
         d.trail.forEach((pt, i) => {
@@ -677,55 +865,54 @@ export function renderGame(
       for (let i = 0; i < d.trail.length - 1; i += 1) {
         const sp = worldToScreen(d.trail[i].x, d.trail[i].y, cam);
         const r = 1 - i / d.trail.length;
-        ctx.fillStyle = `rgba(224,242,254,${(r * 0.48).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, r * 8.5 * z, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = `rgba(255,255,255,${(r * 0.48).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, r * 8.5 * z, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
   }
 
-  // Sleek Cute Dolphin + Color tint + Skin
+  // Full-Art Illustrated Skin Dolphin (zero code-drawn overlays!)
   const dsp = worldToScreen(d.x, d.y, cam);
   ctx.save();
   ctx.translate(dsp.x, dsp.y);
   if (state.rushTimer > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 62 * z);
+    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, 62 * z);
     aura.addColorStop(0, 'rgba(255,230,109,0.55)');
-    aura.addColorStop(0.55, 'rgba(236,72,153,0.3)');
+    aura.addColorStop(0.55, 'rgba(236,72,153,0.32)');
     aura.addColorStop(1, 'rgba(56,189,248,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, 0, 62 * z, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 62 * z, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (state.ufoGlowTimer > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(74,222,128,0.35)';
+    ctx.beginPath(); ctx.arc(0, 0, 48 * z, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   ctx.rotate(d.angle);
   ctx.scale((2 - d.squash) * z, d.squash * z);
-  const dImg = assets.dolphin_cute;
-  const dw = 112;
-  const dh = dImg && dImg.naturalWidth > 0 ? (dImg.naturalHeight / dImg.naturalWidth) * dw : 56;
+  const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
+  const dw = 86;
+  const dh = skinImg && skinImg.naturalWidth > 0 ? (skinImg.naturalHeight / skinImg.naturalWidth) * dw : 96;
   const colorDef = DOLPHIN_COLORS.find((c) => c.id === state.save.dolphinColor);
-  if (dImg && dImg.complete && dImg.naturalWidth > 0) {
-    if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx) {
+  if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
+    if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx && state.save.equippedSkin === 'classic') {
       ctx.save();
       ctx.filter = colorDef.filter;
-      ctx.drawImage(dImg, -dw / 2, -dh / 2, dw, dh);
+      ctx.drawImage(skinImg, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
     } else {
-      ctx.drawImage(dImg, -dw / 2, -dh / 2, dw, dh);
+      ctx.drawImage(skinImg, -dw / 2, -dh / 2, dw, dh);
     }
   }
-  drawSkinAccessory(ctx, state.save.equippedSkin, dw, dh);
   if (state.zapTimer > 0 && Math.floor(state.time * 24) % 2 === 0) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(253,224,71,0.55)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 38, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = 'rgba(253,224,71,0.52)';
+    ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
@@ -738,20 +925,18 @@ export function renderGame(
     if (p.glow) ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(sp.x, sp.y, p.size * 0.72 * z, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, p.size * 0.72 * z, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
   // Popups
   ctx.save();
-  ctx.font = '900 15px system-ui, -apple-system, sans-serif';
+  ctx.font = `700 17px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center';
   for (const pop of state.popups) {
     const sp = worldToScreen(pop.x, pop.y, cam);
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.5;
     ctx.strokeStyle = OUT;
     ctx.strokeText(pop.text, sp.x, sp.y);
     ctx.fillStyle = pop.color;
@@ -761,27 +946,21 @@ export function renderGame(
 
   // Ripples
   for (const rp of state.ripples) {
-    ctx.strokeStyle = `rgba(255,255,255,${(Math.max(0, rp.life / rp.maxLife) * 0.65).toFixed(3)})`;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${(Math.max(0, rp.life / rp.maxLife) * 0.72).toFixed(3)})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
   }
 
-  // Crow smudge
+  // Mild feather splash smudge when hitting Seagull
   if (state.crowBlindTimer > 0) {
-    const a = Math.min(0.82, state.crowBlindTimer * 0.75);
+    const a = Math.min(0.62, state.crowBlindTimer * 0.65);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(LOGICAL_W * 0.56, LOGICAL_H * 0.45, 76, 0, Math.PI * 2);
-    ctx.arc(LOGICAL_W * 0.47, LOGICAL_H * 0.56, 54, 0, Math.PI * 2);
-    ctx.fill();
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '900 18px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CORVO!', LOGICAL_W * 0.53, LOGICAL_H * 0.46);
+    ctx.beginPath();
+    ctx.arc(LOGICAL_W * 0.56, LOGICAL_H * 0.45, 58, 0, Math.PI * 2);
+    ctx.arc(LOGICAL_W * 0.49, LOGICAL_H * 0.54, 42, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -792,7 +971,7 @@ export function renderGame(
     drawVerticalAltitudeGauge(ctx, state);
     drawHud(ctx, state, assets, muted, musicMuted);
   } else if (state.mode === 'title') {
-    drawTitleOverlay(ctx, state);
+    drawTitleOverlay(ctx, state, assets);
   } else {
     drawGameOverOverlay(ctx, state);
   }
@@ -810,109 +989,98 @@ function drawHud(
   const zone = getZoneForY(state.dolphin.y);
   ctx.save();
 
-  // Donut fuel pill
-  ctx.fillStyle = 'rgba(20,16,46,0.74)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
-  ctx.lineWidth = 1.6;
-  roundRect(ctx, 16, 12, 86, 34, 17);
-  ctx.fill();
-  ctx.stroke();
+  // Cream candy pill: Donut fuel
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3;
+  roundRect(ctx, 16, 12, 88, 36, 18);
+  ctx.fill(); ctx.stroke();
   if (assets.donut_pink && assets.donut_pink.complete) {
-    ctx.drawImage(assets.donut_pink, 23, 16, 26, 23);
+    ctx.drawImage(assets.donut_pink, 23, 17, 28, 25);
   }
-  ctx.font = '900 16px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = state.donuts <= 2 ? '#fca5a5' : '#ffffff';
+  ctx.font = `700 18px ${FONT_DISPLAY}`;
+  ctx.fillStyle = state.donuts <= 2 ? '#dc2626' : OUT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(state.donuts), 56, 29.5);
+  ctx.fillText(String(state.donuts), 58, 30.5);
 
-  // Altitude + Zone pill
-  ctx.fillStyle = 'rgba(20,16,46,0.74)';
-  roundRect(ctx, LOGICAL_W / 2 - 104, 10, 208, 38, 19);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = '900 15px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#ffffff';
+  // Cream candy pill: Altitude + Zone
+  ctx.fillStyle = '#fff7e6';
+  roundRect(ctx, LOGICAL_W / 2 - 108, 10, 216, 40, 20);
+  ctx.fill(); ctx.stroke();
+  ctx.font = `700 16px ${FONT_DISPLAY}`;
+  ctx.fillStyle = OUT;
   ctx.textAlign = 'center';
-  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, LOGICAL_W / 2 - 34, 29.5);
-  ctx.font = '800 12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, LOGICAL_W / 2 - 38, 30.5);
+  // Zone chip
   ctx.fillStyle = zone.badgeColor;
-  ctx.fillText(zone.label, LOGICAL_W / 2 + 44, 29.5);
-
-  // Coins & score pill
-  ctx.fillStyle = 'rgba(20,16,46,0.74)';
-  roundRect(ctx, LOGICAL_W - 266, 12, 136, 34, 17);
+  roundRect(ctx, LOGICAL_W / 2 + 4, 17, 94, 26, 13);
   ctx.fill();
-  ctx.stroke();
-  ctx.font = '800 13px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#fde047';
-  ctx.textAlign = 'left';
-  ctx.fillText(`🪙${state.runCoins}`, LOGICAL_W - 252, 29.5);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = `700 12px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = 3; ctx.strokeText(zone.label, LOGICAL_W / 2 + 51, 30.5);
+  ctx.fillText(zone.label, LOGICAL_W / 2 + 51, 30.5);
+
+  // Cream candy pill: Coins & Score
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  roundRect(ctx, LOGICAL_W - 270, 12, 138, 36, 18);
+  ctx.fill(); ctx.stroke();
+  ctx.font = `700 14px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#d97706';
+  ctx.textAlign = 'left';
+  ctx.fillText(`🪙${state.runCoins}`, LOGICAL_W - 256, 30.5);
+  ctx.fillStyle = OUT;
   ctx.textAlign = 'right';
-  ctx.fillText(String(Math.floor(state.score)), LOGICAL_W - 142, 29.5);
+  ctx.fillText(String(Math.floor(state.score)), LOGICAL_W - 144, 30.5);
 
-  // Music toggle
-  const mu = BUTTON_RECTS.music;
-  ctx.fillStyle = 'rgba(20,16,46,0.74)';
-  roundRect(ctx, mu.x, mu.y, mu.w, mu.h, 16);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '700 13px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = musicMuted ? '#64748b' : '#7dd3fc';
-  ctx.fillText('🎵', mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
-
-  // Mute toggle
-  const m = BUTTON_RECTS.mute;
-  ctx.fillStyle = 'rgba(20,16,46,0.74)';
-  roundRect(ctx, m.x, m.y, m.w, m.h, 16);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '700 14px system-ui, sans-serif';
-  ctx.fillStyle = muted ? '#fca5a5' : '#e2e8f0';
-  ctx.fillText(muted ? '🔇' : '🔊', m.x + m.w / 2, m.y + m.h / 2 + 1);
+  // Music & Mute chunky buttons
+  drawCandyButton(ctx, BUTTON_RECTS.music, '🎵', musicMuted ? '#94a3b8' : '#7dd3fc', musicMuted ? '#64748b' : '#0284c7', musicMuted ? '#475569' : '#0369a1', '#ffffff', 14);
+  drawCandyButton(ctx, BUTTON_RECTS.mute, muted ? '🔇' : '🔊', muted ? '#fca5a5' : '#fde68a', muted ? '#ef4444' : '#f59e0b', muted ? '#b91c1c' : '#b45309', '#ffffff', 14);
 
   // Sugar Rush bar
   if (state.rushTimer > 0) {
     const frac = Math.max(0, Math.min(1, state.rushTimer / Math.max(1, state.rushMax)));
-    ctx.fillStyle = 'rgba(20,16,46,0.74)';
-    roundRect(ctx, LOGICAL_W / 2 - 86, 54, 172, 10, 5);
-    ctx.fill();
+    ctx.fillStyle = '#fff7e6';
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+    roundRect(ctx, LOGICAL_W / 2 - 86, 56, 172, 12, 6);
+    ctx.fill(); ctx.stroke();
     const rg = ctx.createLinearGradient(LOGICAL_W / 2 - 84, 0, LOGICAL_W / 2 + 84, 0);
     rg.addColorStop(0, '#ff3b6b'); rg.addColorStop(0.5, '#ffe66d'); rg.addColorStop(1, '#38bdf8');
     ctx.fillStyle = rg;
-    roundRect(ctx, LOGICAL_W / 2 - 84, 56, 168 * frac, 6, 3);
+    roundRect(ctx, LOGICAL_W / 2 - 83, 59, 166 * frac, 6, 3);
     ctx.fill();
   }
 
   // Mission pill bottom-left
   const mis = state.mission;
-  ctx.fillStyle = mis.completed ? 'rgba(21,128,61,0.82)' : 'rgba(20,16,46,0.72)';
-  ctx.strokeStyle = mis.completed ? '#86efac' : 'rgba(255,255,255,0.28)';
-  ctx.lineWidth = 1.4;
-  roundRect(ctx, 14, LOGICAL_H - 36, 212, 24, 12);
+  ctx.fillStyle = mis.completed ? '#dcfce7' : '#fff7e6';
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2.6;
+  roundRect(ctx, 14, LOGICAL_H - 38, 224, 26, 13);
   ctx.fill(); ctx.stroke();
-  ctx.font = '800 11px system-ui, sans-serif';
+  ctx.font = `700 12px ${FONT_DISPLAY}`;
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = mis.completed ? '#15803d' : OUT;
   ctx.fillText(
     mis.completed ? `✅ ${mis.label} (+${mis.reward}🪙)` : `🎯 ${mis.label} (${mis.progress}/${mis.target})`,
-    24,
-    LOGICAL_H - 23.5,
+    25,
+    LOGICAL_H - 24.5,
   );
 
-  // Fast Dive thumb button bottom-right
-  const dv = BUTTON_RECTS.dive;
-  ctx.fillStyle = state.diving ? 'rgba(14,165,233,0.92)' : 'rgba(20,16,46,0.72)';
-  ctx.strokeStyle = state.diving ? '#fde047' : 'rgba(255,255,255,0.38)';
-  ctx.lineWidth = 2;
-  roundRect(ctx, dv.x, dv.y, dv.w, dv.h, 24);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 20px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('⬇', dv.x + dv.w / 2, dv.y + dv.h / 2 + 1);
+  // Chunky Fast Dive button bottom-right
+  drawCandyButton(
+    ctx,
+    BUTTON_RECTS.dive,
+    '⬇',
+    state.diving ? '#fde047' : '#38bdf8',
+    state.diving ? '#f59e0b' : '#0284c7',
+    state.diving ? '#b45309' : '#0369a1',
+    '#ffffff',
+    22,
+  );
 
-  // Celebration banner
+  // Banner
   const banner =
     state.missionBannerTimer > 0
       ? state.missionBannerText
@@ -922,163 +1090,135 @@ function drawHud(
           ? state.zoneBannerText
           : '';
   if (banner) {
-    ctx.font = '900 19px system-ui, -apple-system, sans-serif';
+    ctx.font = `700 22px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 6;
     ctx.strokeStyle = OUT;
-    ctx.strokeText(banner, LOGICAL_W / 2, 88);
-    ctx.fillStyle = state.missionBannerTimer > 0 ? '#86efac' : state.comboTitleTimer > 0 ? '#fde047' : zone.badgeColor;
-    ctx.fillText(banner, LOGICAL_W / 2, 88);
+    ctx.strokeText(banner, LOGICAL_W / 2, 92);
+    ctx.fillStyle = state.missionBannerTimer > 0 ? '#86efac' : state.comboTitleTimer > 0 ? '#fde047' : '#ffffff';
+    ctx.fillText(banner, LOGICAL_W / 2, 92);
   }
-
   ctx.restore();
 }
 
-function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState): void {
+function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetMap): void {
   ctx.save();
-  ctx.fillStyle = 'rgba(11,17,32,0.2)';
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 48px system-ui, -apple-system, sans-serif';
-  ctx.lineWidth = 9;
-  ctx.strokeStyle = OUT;
-  ctx.strokeText('SKY DOLPHIN', LOGICAL_W / 2, 96);
-  const tg = ctx.createLinearGradient(LOGICAL_W / 2 - 140, 72, LOGICAL_W / 2 + 140, 120);
-  tg.addColorStop(0, '#ffffff');
-  tg.addColorStop(0.5, '#7dd3fc');
-  tg.addColorStop(1, '#fde047');
-  ctx.fillStyle = tg;
-  ctx.fillText('SKY DOLPHIN', LOGICAL_W / 2, 96);
+  // Bubbly 3D Logo floating near top
+  const logo = assets.logo_title;
+  const floatY = Math.sin(state.time * 2.2) * 5;
+  if (logo && logo.complete && logo.naturalWidth > 0) {
+    const lw = 288;
+    const lh = (logo.naturalHeight / logo.naturalWidth) * lw;
+    ctx.drawImage(logo, LOGICAL_W / 2 - lw / 2, 16 + floatY, lw, lh);
+  } else {
+    ctx.font = `700 50px ${FONT_DISPLAY}`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 9; ctx.strokeStyle = OUT;
+    ctx.strokeText('SKY DOLPHIN', LOGICAL_W / 2, 92 + floatY);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('SKY DOLPHIN', LOGICAL_W / 2, 92 + floatY);
+  }
 
-  ctx.font = '800 13px system-ui, -apple-system, sans-serif';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = OUT;
-  ctx.strokeText('Voo diagonal livre  •  Mergulho rápido  •  Anéis Turbo!', LOGICAL_W / 2, 138);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('Voo diagonal livre  •  Mergulho rápido  •  Anéis Turbo!', LOGICAL_W / 2, 138);
-
-  const p = BUTTON_RECTS.play;
-  const pulse = 1 + Math.sin(state.time * 4.5) * 0.03;
+  // Hero mascot card preview inside golden ring center
+  const ringY = 208 + Math.sin(state.time * 2.8) * 6;
   ctx.save();
-  ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
-  ctx.scale(pulse, pulse);
-  const bg = ctx.createLinearGradient(0, -p.h / 2, 0, p.h / 2);
-  bg.addColorStop(0, '#ff69b4'); bg.addColorStop(1, '#db2777');
-  ctx.fillStyle = bg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-  roundRect(ctx, -p.w / 2, -p.h / 2, p.w, p.h, 25);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 20px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('JOGAR', 0, 1);
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.ellipse(LOGICAL_W / 2, ringY, 64, 48, -0.15, 0, Math.PI * 2); ctx.stroke();
+  const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
+  if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
+    const h = 112;
+    const w = (skinImg.naturalWidth / skinImg.naturalHeight) * h;
+    ctx.drawImage(skinImg, LOGICAL_W / 2 - w / 2, ringY - h / 2 - 4, w, h);
+  }
   ctx.restore();
 
-  const s = BUTTON_RECTS.shopTitle;
-  const sg = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.h);
-  sg.addColorStop(0, '#fbbf24'); sg.addColorStop(1, '#d97706');
-  ctx.fillStyle = sg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
-  roundRect(ctx, s.x, s.y, s.w, s.h, 25);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 17px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#261c47';
-  ctx.fillText('LOJA', s.x + s.w / 2, s.y + s.h / 2 + 1);
+  // Chunky beveled arcade buttons matching UI design board!
+  const pulse = 1 + Math.sin(state.time * 4.2) * 0.03;
+  drawCandyButton(ctx, BUTTON_RECTS.shopTitle, '🛍 LOJA', '#fde047', '#f59e0b', '#b45309', OUT, 17);
+  drawCandyButton(ctx, BUTTON_RECTS.play, 'JOGAR', '#4ade80', '#16a34a', '#166534', '#ffffff', 24, pulse);
+  drawCandyButton(ctx, BUTTON_RECTS.recordsTitle, '🏆 RECORDES', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 14);
 
-  const rc = BUTTON_RECTS.recordsTitle;
-  const rcg = ctx.createLinearGradient(rc.x, rc.y, rc.x, rc.y + rc.h);
-  rcg.addColorStop(0, '#38bdf8'); rcg.addColorStop(1, '#0284c7');
-  ctx.fillStyle = rcg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
-  roundRect(ctx, rc.x, rc.y, rc.w, rc.h, 25);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 20px system-ui, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('🏆', rc.x + rc.w / 2, rc.y + rc.h / 2 + 1);
-
-  // Daily Fortune Cookie button
-  const ck = BUTTON_RECTS.cookieTitle;
+  // Fortune cookie badge bottom-right
   const canCookie = canClaimFortuneCookie(state.save, new Date().toISOString().slice(0, 10));
-  ctx.fillStyle = canCookie ? '#22c55e' : '#334155';
-  ctx.strokeStyle = canCookie ? '#fde047' : 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 2.6;
-  roundRect(ctx, ck.x, ck.y, ck.w, ck.h, 25);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 22px system-ui, sans-serif';
-  ctx.fillText('🥠', ck.x + ck.w / 2, ck.y + ck.h / 2 + 1);
+  drawCandyButton(
+    ctx,
+    BUTTON_RECTS.cookieTitle,
+    '🥠',
+    canCookie ? '#c084fc' : '#cbd5e1',
+    canCookie ? '#7e22ce' : '#64748b',
+    canCookie ? '#581c87' : '#475569',
+    '#ffffff',
+    24,
+    canCookie ? 1 + Math.sin(state.time * 5.2) * 0.06 : 1,
+  );
   if (canCookie) {
     ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(ck.x + ck.w - 10, ck.y + 10, 6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(BUTTON_RECTS.cookieTitle.x + BUTTON_RECTS.cookieTitle.w - 6, BUTTON_RECTS.cookieTitle.y + 6, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
   }
+
+  // Coin badge top-right + v5.0 badge bottom-left
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  roundRect(ctx, LOGICAL_W - 126, 16, 108, 36, 18);
+  ctx.fill(); ctx.stroke();
+  ctx.font = `700 15px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#d97706';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`🪙 ${state.save.coins}`, LOGICAL_W - 72, 34.5);
+
+  ctx.font = `700 11px ${FONT_DISPLAY}`;
+  ctx.fillStyle = 'rgba(38,28,71,0.75)';
+  ctx.textAlign = 'left';
+  ctx.fillText('v5.0', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
 function drawGameOverOverlay(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.save();
-  ctx.fillStyle = 'rgba(11,17,32,0.68)';
+  ctx.fillStyle = 'rgba(15,23,42,0.52)';
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  ctx.fillStyle = 'rgba(20,16,46,0.94)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-  ctx.lineWidth = 2;
-  roundRect(ctx, LOGICAL_W / 2 - 170, 68, 340, 198, 24);
+  // Cream candy card with sky-blue frame
+  ctx.fillStyle = '#38bdf8';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 4;
+  roundRect(ctx, LOGICAL_W / 2 - 186, 56, 372, 212, 26);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#fff7e6';
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, LOGICAL_W / 2 - 176, 66, 352, 192, 20);
   ctx.fill(); ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 24px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('FIM DA RODADA', LOGICAL_W / 2, 102);
-
-  ctx.font = '800 14px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#7dd3fc';
-  ctx.fillText(`Altitude máx: ${state.maxAltitudeM}m  •  Distância: ${state.worldDistance}m`, LOGICAL_W / 2, 142);
+  ctx.font = `700 28px ${FONT_DISPLAY}`;
+  ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+  ctx.strokeText('FIM DA RODADA!', LOGICAL_W / 2, 98);
   ctx.fillStyle = '#fde047';
-  ctx.fillText(`Recorde: ${state.save.bestAltitudeM}m  •  ${state.save.bestScore} pts`, LOGICAL_W / 2, 172);
-  ctx.fillStyle = '#f9a8d4';
-  ctx.fillText(`Rodada: ${Math.floor(state.score)} pts  •  🪙 +${state.runCoins}`, LOGICAL_W / 2, 204);
-  ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(`Cofre total: 🪙 ${state.save.coins} moedas`, LOGICAL_W / 2, 238);
+  ctx.fillText('FIM DA RODADA!', LOGICAL_W / 2, 98);
 
-  const r = BUTTON_RECTS.retry;
-  const rg = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-  rg.addColorStop(0, '#38bdf8'); rg.addColorStop(1, '#0284c7');
-  ctx.fillStyle = rg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
-  roundRect(ctx, r.x, r.y, r.w, r.h, 23);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 16px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('Jogar de Novo', r.x + r.w / 2, r.y + r.h / 2 + 1);
+  ctx.font = `700 16px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#0284c7';
+  ctx.fillText(`Altitude: ${state.maxAltitudeM}m   •   Distância: ${state.worldDistance}m`, LOGICAL_W / 2, 138);
+  ctx.fillStyle = '#d97706';
+  ctx.fillText(`Recorde: ${state.save.bestAltitudeM}m   •   ${state.save.bestScore} pts`, LOGICAL_W / 2, 170);
+  ctx.fillStyle = '#db2777';
+  ctx.fillText(`Pontos: ${Math.floor(state.score)}   •   🪙 +${state.runCoins}`, LOGICAL_W / 2, 202);
+  ctx.font = `600 13px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#475569';
+  ctx.fillText(`Cofre total: 🪙 ${state.save.coins} moedas`, LOGICAL_W / 2, 234);
 
-  const s = BUTTON_RECTS.shopOver;
-  const sg = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.h);
-  sg.addColorStop(0, '#fbbf24'); sg.addColorStop(1, '#d97706');
-  ctx.fillStyle = sg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-  roundRect(ctx, s.x, s.y, s.w, s.h, 23);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 16px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#261c47';
-  ctx.fillText('LOJA', s.x + s.w / 2, s.y + s.h / 2 + 1);
-
-  const rc = BUTTON_RECTS.recordsOver;
-  const rcg = ctx.createLinearGradient(rc.x, rc.y, rc.x, rc.y + rc.h);
-  rcg.addColorStop(0, '#a855f7'); rcg.addColorStop(1, '#7e22ce');
-  ctx.fillStyle = rcg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-  roundRect(ctx, rc.x, rc.y, rc.w, rc.h, 23);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 18px system-ui, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('🏆', rc.x + rc.w / 2, rc.y + rc.h / 2 + 1);
-
-  const sh = BUTTON_RECTS.shareOver;
-  const shg = ctx.createLinearGradient(sh.x, sh.y, sh.x, sh.y + sh.h);
-  shg.addColorStop(0, '#22c55e'); shg.addColorStop(1, '#15803d');
-  ctx.fillStyle = shg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-  roundRect(ctx, sh.x, sh.y, sh.w, sh.h, 23);
-  ctx.fill(); ctx.stroke();
-  ctx.font = '900 18px system-ui, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('📤', sh.x + sh.w / 2, sh.y + sh.h / 2 + 1);
+  drawCandyButton(ctx, BUTTON_RECTS.retry, 'Jogar de Novo', '#4ade80', '#16a34a', '#166534', '#ffffff', 17);
+  drawCandyButton(ctx, BUTTON_RECTS.shopOver, '🛍 LOJA', '#fde047', '#f59e0b', '#b45309', OUT, 16);
+  drawCandyButton(ctx, BUTTON_RECTS.recordsOver, '🏆', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 20);
+  drawCandyButton(ctx, BUTTON_RECTS.shareOver, '📤', '#c084fc', '#7e22ce', '#581c87', '#ffffff', 19);
   ctx.restore();
 }

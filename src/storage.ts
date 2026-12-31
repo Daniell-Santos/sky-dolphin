@@ -4,6 +4,7 @@ export const STORAGE_KEY = 'sky_dolphin_save_v2';
 
 const VALID_ZONES: readonly ZoneId[] = ['submarino', 'cidade', 'ceu', 'estratosfera', 'espaco', 'hiperespaco'];
 const VALID_COLORS: readonly DolphinColorId[] = ['blue', 'pink', 'purple', 'gold', 'mint'];
+const VALID_SKINS: readonly SkinId[] = ['classic', 'halloween', 'natal', 'astronaut', 'pirate', 'narwhal'];
 
 export function createDefaultSave(): SaveData {
   return {
@@ -39,7 +40,13 @@ function clampInt(val: unknown, min: number, max: number, fallback: number): num
   return Math.max(min, Math.min(max, n));
 }
 
-function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
+function mapLegacySkin(id: string): SkinId | null {
+  if (VALID_SKINS.includes(id as SkinId)) return id as SkinId;
+  if (id === 'sneakers' || id === 'aviator') return 'classic';
+  return null;
+}
+
+export function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
   const def = createDefaultSave();
   if (!raw || typeof raw !== 'object') return def;
 
@@ -47,11 +54,13 @@ function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
   const unlockedBoosts = Array.isArray(raw.unlockedBoosts)
     ? (Array.from(new Set([...def.unlockedBoosts, ...raw.unlockedBoosts])) as BoostKind[])
     : def.unlockedBoosts;
-  const unlockedSkins = Array.isArray(raw.unlockedSkins)
-    ? (Array.from(new Set([...def.unlockedSkins, ...raw.unlockedSkins])) as SkinId[])
-    : def.unlockedSkins;
-  const equippedSkin =
-    raw.equippedSkin && unlockedSkins.includes(raw.equippedSkin) ? raw.equippedSkin : 'classic';
+
+  const mappedSkins = Array.isArray(raw.unlockedSkins)
+    ? raw.unlockedSkins.map((s) => mapLegacySkin(String(s))).filter((s): s is SkinId => s !== null)
+    : [];
+  const unlockedSkins = Array.from(new Set(['classic', ...mappedSkins])) as SkinId[];
+  const mappedEq = raw.equippedSkin ? mapLegacySkin(String(raw.equippedSkin)) : 'classic';
+  const equippedSkin = mappedEq && unlockedSkins.includes(mappedEq) ? mappedEq : 'classic';
 
   const unlockedColors = Array.isArray(raw.unlockedColors)
     ? (Array.from(new Set(['blue', ...raw.unlockedColors])).filter((c) =>
@@ -124,5 +133,27 @@ export function persistSave(data: SaveData): void {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
     // Ignore storage errors inside sandboxed WKWebView iframes
+  }
+}
+
+export function exportSaveCode(save: SaveData): string {
+  try {
+    const json = JSON.stringify(save);
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    return `SD5-${b64}`;
+  } catch {
+    return '';
+  }
+}
+
+export function importSaveCode(code: string): SaveData | null {
+  try {
+    const clean = code.trim();
+    if (!clean.startsWith('SD5-')) return null;
+    const json = decodeURIComponent(escape(atob(clean.slice(4))));
+    const parsed = JSON.parse(json) as Partial<SaveData>;
+    return normalizeSave(parsed);
+  } catch {
+    return null;
   }
 }

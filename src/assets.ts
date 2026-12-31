@@ -1,23 +1,34 @@
 import type { AssetKey, AssetMap } from './types.ts';
 
-const ASSET_PATHS: Record<AssetKey, string> = {
-  dolphin_cute: './assets/dolphin_cute.png',
+export const ASSET_PATHS: Record<AssetKey, string> = {
+  logo_title: './assets/logo_title.png',
+  skin_classic: './assets/skin_classic.png',
+  skin_halloween: './assets/skin_halloween.png',
+  skin_natal: './assets/skin_natal.png',
+  skin_astronaut: './assets/skin_astronaut.png',
+  skin_pirate: './assets/skin_pirate.png',
+  skin_narwhal: './assets/skin_narwhal.png',
+  cloud_1: './assets/cloud_1.png',
+  cloud_2: './assets/cloud_2.png',
+  cloud_3: './assets/cloud_3.png',
+  hz_seagull: './assets/hz_seagull.png',
+  hz_mine: './assets/hz_mine.png',
+  hz_thunder: './assets/hz_thunder.png',
+  hz_tnt: './assets/hz_tnt.png',
+  hz_drone: './assets/hz_drone.png',
+  hz_plasma: './assets/hz_plasma.png',
+  hz_ufo: './assets/hz_ufo.png',
+  hz_asteroid: './assets/hz_asteroid.png',
+  hz_jellyfish: './assets/hz_jellyfish.png',
   donut_pink: './assets/donut_pink.png',
   donut_gold: './assets/donut_gold.png',
   donut_pile: './assets/donut_pile.png',
   donut_rainbow: './assets/donut_rainbow.png',
-  cloud_bouncy: './assets/cloud_bouncy.png',
-  thundercloud: './assets/thundercloud.png',
-  tnt_hazard: './assets/tnt_hazard.png',
-  octopus: './assets/octopus.png',
-  crow: './assets/crow.png',
   boost_trampoline: './assets/boost_trampoline.png',
   boost_balloon: './assets/boost_balloon.png',
   boost_toilet: './assets/boost_toilet.png',
   boost_rocket: './assets/boost_rocket.png',
   boost_moto: './assets/boost_moto.png',
-  bg_city_sky: './assets/bg_city_sky.jpg',
-  bg_space: './assets/bg_space.jpg',
 };
 
 declare global {
@@ -26,9 +37,13 @@ declare global {
   }
 }
 
+export function getAssetUrl(key: AssetKey): string {
+  const inlineMap = typeof window !== 'undefined' ? window.__INLINE_ASSETS__ : undefined;
+  return inlineMap?.[key] || ASSET_PATHS[key];
+}
+
 export function loadAssets(onProgress?: (loaded: number, total: number) => void): AssetMap {
   const keys = Object.keys(ASSET_PATHS) as AssetKey[];
-  const inlineMap = typeof window !== 'undefined' ? window.__INLINE_ASSETS__ : undefined;
   const map: AssetMap = {};
   let loaded = 0;
 
@@ -40,7 +55,7 @@ export function loadAssets(onProgress?: (loaded: number, total: number) => void)
     };
     img.onload = done;
     img.onerror = done;
-    img.src = inlineMap?.[key] || ASSET_PATHS[key];
+    img.src = getAssetUrl(key);
     map[key] = img;
   }
   return map;

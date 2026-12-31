@@ -1,4 +1,4 @@
-import type { BoostKind, DolphinColorId, SaveData, SkinId, UpgradeId } from './types.ts';
+import type { AssetKey, BoostKind, DolphinColorId, SaveData, SkinId, UpgradeId } from './types.ts';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -15,6 +15,7 @@ export interface ComboObjectDef {
   desc: string;
   cost: number;
   icon: string;
+  assetKey: AssetKey;
 }
 
 export interface SkinDef {
@@ -22,7 +23,8 @@ export interface SkinDef {
   label: string;
   desc: string;
   cost: number;
-  icon: string;
+  assetKey: AssetKey;
+  cardBg: string;
 }
 
 export interface ColorDef {
@@ -42,27 +44,28 @@ export const UPGRADES: readonly UpgradeDef[] = [
 ];
 
 export const COMBO_OBJECTS: readonly ComboObjectDef[] = [
-  { id: 'trampoline', label: 'Trampolim', desc: 'Quique diagonal clássico', cost: 0, icon: '🎪' },
-  { id: 'balloon', label: 'Balão Turbo', desc: 'Subida suave em arco', cost: 0, icon: '🎈' },
-  { id: 'golden_toilet', label: 'Privada Dourada', desc: 'Super jato estilo Sky Whale!', cost: 90, icon: '🚽' },
-  { id: 'flying_moto', label: 'Moto Voadora', desc: 'Acelera horizontal + subida', cost: 130, icon: '🏍️' },
-  { id: 'rocket', label: 'Foguete Espacial', desc: 'Arremessa direto às nuvens!', cost: 180, icon: '🚀' },
+  { id: 'trampoline', label: 'Trampolim', desc: 'Quique diagonal clássico', cost: 0, icon: '🎪', assetKey: 'boost_trampoline' },
+  { id: 'balloon', label: 'Balão Turbo', desc: 'Subida suave em arco', cost: 0, icon: '🎈', assetKey: 'boost_balloon' },
+  { id: 'golden_toilet', label: 'Privada Dourada', desc: 'Super jato estilo Sky Whale!', cost: 90, icon: '🚽', assetKey: 'boost_toilet' },
+  { id: 'flying_moto', label: 'Moto Voadora', desc: 'Acelera horizontal + subida', cost: 130, icon: '🏍️', assetKey: 'boost_moto' },
+  { id: 'rocket', label: 'Foguete Espacial', desc: 'Arremessa direto às nuvens!', cost: 180, icon: '🚀', assetKey: 'boost_rocket' },
 ];
 
 export const SKINS: readonly SkinDef[] = [
-  { id: 'classic', label: 'Clássico', desc: 'Golfinho esguio e fofo', cost: 0, icon: '🐬' },
-  { id: 'sneakers', label: 'Tênis Sky Whale', desc: 'Tênis retrô descolado', cost: 80, icon: '👟' },
-  { id: 'aviator', label: 'Aviador', desc: 'Óculos de piloto + cachecol', cost: 120, icon: '🕶️' },
-  { id: 'astronaut', label: 'Astronauta', desc: 'Capacete cósmico', cost: 180, icon: '🧑‍🚀' },
-  { id: 'narwhal', label: 'Narval Secreto', desc: 'Chifre espiral homenagem!', cost: 260, icon: '🦄' },
+  { id: 'classic', label: 'Clássico', desc: 'Tênis estilo Sky Whale', cost: 0, assetKey: 'skin_classic', cardBg: 'linear-gradient(180deg,#bae6fd,#38bdf8)' },
+  { id: 'halloween', label: 'Halloween', desc: 'Bruxo + capa + abóbora', cost: 90, assetKey: 'skin_halloween', cardBg: 'linear-gradient(180deg,#d8b4fe,#6b21a8)' },
+  { id: 'natal', label: 'Natal', desc: 'Gorro + cachecol + luzinhas', cost: 110, assetKey: 'skin_natal', cardBg: 'linear-gradient(180deg,#fca5a5,#dc2626)' },
+  { id: 'astronaut', label: 'Astronauta', desc: 'Capacete + jetpack real', cost: 150, assetKey: 'skin_astronaut', cardBg: 'linear-gradient(180deg,#c7d2fe,#312e81)' },
+  { id: 'pirate', label: 'Pirata', desc: 'Bandana + tapa-olho', cost: 130, assetKey: 'skin_pirate', cardBg: 'linear-gradient(180deg,#fed7aa,#c2410c)' },
+  { id: 'narwhal', label: 'Narval Dourado', desc: 'Lenda dourada do Narby!', cost: 240, assetKey: 'skin_narwhal', cardBg: 'linear-gradient(180deg,#fef08a,#d97706)' },
 ];
 
 export const DOLPHIN_COLORS: readonly ColorDef[] = [
-  { id: 'blue', label: 'Azul Céu', swatch: '#38bdf8', filter: 'none', cost: 0 },
+  { id: 'blue', label: 'Original', swatch: '#38bdf8', filter: 'none', cost: 0 },
   { id: 'pink', label: 'Rosa Candy', swatch: '#f472b6', filter: 'hue-rotate(135deg) saturate(1.2)', cost: 45 },
   { id: 'purple', label: 'Roxo Narby', swatch: '#a855f7', filter: 'hue-rotate(85deg) saturate(1.25)', cost: 55 },
-  { id: 'mint', label: 'Menta Neon', swatch: '#2dd4bf', filter: 'hue-rotate(-40deg) saturate(1.2)', cost: 50 },
-  { id: 'gold', label: 'Dourado', swatch: '#facc15', filter: 'hue-rotate(-145deg) saturate(1.45) brightness(1.08)', cost: 95 },
+  { id: 'mint', label: 'Menta', swatch: '#2dd4bf', filter: 'hue-rotate(-40deg) saturate(1.2)', cost: 50 },
+  { id: 'gold', label: 'Ouro', swatch: '#facc15', filter: 'hue-rotate(-145deg) saturate(1.45) brightness(1.08)', cost: 95 },
 ];
 
 export function getUpgradeCost(id: UpgradeId, currentLevel: number): number {

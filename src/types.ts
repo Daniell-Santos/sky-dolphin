@@ -8,7 +8,7 @@ export type ZoneId =
   | 'espaco'
   | 'hiperespaco';
 
-export type SkinId = 'classic' | 'sneakers' | 'aviator' | 'astronaut' | 'narwhal';
+export type SkinId = 'classic' | 'halloween' | 'natal' | 'astronaut' | 'pirate' | 'narwhal';
 
 export type DolphinColorId = 'blue' | 'pink' | 'purple' | 'gold' | 'mint';
 
@@ -21,7 +21,16 @@ export type BoostKind =
   | 'rocket'
   | 'flying_moto';
 
-export type HazardKind = 'thunder' | 'tnt' | 'octopus' | 'crow';
+export type HazardKind =
+  | 'seagull'
+  | 'mine'
+  | 'thunder'
+  | 'tnt'
+  | 'drone'
+  | 'plasma'
+  | 'ufo'
+  | 'asteroid'
+  | 'jellyfish';
 
 export type DonutKind = 'pink' | 'gold' | 'pile' | 'rainbow';
 
@@ -60,6 +69,7 @@ export interface CloudPlatform {
   y: number;
   baseY: number;
   w: number;
+  variant: 0 | 1 | 2;
   phase: number;
   squish: number;
   cooldown: number;
@@ -120,7 +130,6 @@ export interface Particle {
   life: number;
   maxLife: number;
   glow: boolean;
-  screenSpace?: boolean;
 }
 
 export interface Popup {
@@ -130,7 +139,6 @@ export interface Popup {
   color: string;
   life: number;
   maxLife: number;
-  screenSpace?: boolean;
 }
 
 export interface Ripple {
@@ -204,6 +212,7 @@ export interface GameState {
   zapTimer: number;
   shakeTimer: number;
   crowBlindTimer: number;
+  ufoGlowTimer: number;
   underwaterUsed: boolean;
   underwaterTimer: number;
   geyserX: number;
@@ -228,22 +237,33 @@ export interface GameState {
 }
 
 export type AssetKey =
-  | 'dolphin_cute'
+  | 'logo_title'
+  | 'skin_classic'
+  | 'skin_halloween'
+  | 'skin_natal'
+  | 'skin_astronaut'
+  | 'skin_pirate'
+  | 'skin_narwhal'
+  | 'cloud_1'
+  | 'cloud_2'
+  | 'cloud_3'
+  | 'hz_seagull'
+  | 'hz_mine'
+  | 'hz_thunder'
+  | 'hz_tnt'
+  | 'hz_drone'
+  | 'hz_plasma'
+  | 'hz_ufo'
+  | 'hz_asteroid'
+  | 'hz_jellyfish'
   | 'donut_pink'
   | 'donut_gold'
   | 'donut_pile'
   | 'donut_rainbow'
-  | 'cloud_bouncy'
-  | 'thundercloud'
-  | 'tnt_hazard'
-  | 'octopus'
-  | 'crow'
   | 'boost_trampoline'
   | 'boost_balloon'
   | 'boost_toilet'
   | 'boost_rocket'
-  | 'boost_moto'
-  | 'bg_city_sky'
-  | 'bg_space';
+  | 'boost_moto';
 
 export type AssetMap = Partial<Record<AssetKey, HTMLImageElement>>;

@@ -1,4 +1,4 @@
-import { loadAssets } from './assets.ts';
+import { ASSET_PATHS, loadAssets } from './assets.ts';
 import { GameAudio } from './audio.ts';
 import { LOGICAL_H, LOGICAL_W } from './camera.ts';
 import { claimFortuneCookie } from './missions.ts';
@@ -10,46 +10,80 @@ import {
   startLaunchAim,
   stepWorld,
 } from './physics.ts';
-import { BUTTON_RECTS, renderGame } from './renderer.ts';
+import { BUTTON_RECTS, renderGame, renderLoading } from './renderer.ts';
 import { loadSave, persistSave } from './storage.ts';
 import { shareRecord, ShopModal } from './ui.ts';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
-const stage = (canvas.parentElement || document.body) as HTMLElement;
-const rotateHint = document.getElementById('rotate-hint') as HTMLDivElement | null;
-const dismissRotate = document.getElementById('dismiss-rotate') as HTMLButtonElement | null;
+const stage = (document.getElementById('stage') || canvas.parentElement || document.body) as HTMLElement;
+const rotateGate = document.getElementById('rotate-gate') as HTMLDivElement | null;
+const forceBtn = document.getElementById('force-landscape-btn') as HTMLButtonElement | null;
+const exitRotateBtn = document.getElementById('exit-rotate-btn') as HTMLButtonElement | null;
 
-const assets = loadAssets();
+const totalAssets = Object.keys(ASSET_PATHS).length;
+let loadedAssets = 0;
+const assets = loadAssets((n) => {
+  loadedAssets = n;
+});
+
 const audio = new GameAudio();
 let state = createInitialState('title', loadSave());
-const shop = new ShopModal(stage, state.save, () => audio.play('buy'));
-let rotateDismissed = false;
+const shop = new ShopModal(
+  stage,
+  state.save,
+  () => audio.play('buy'),
+  (newSave) => {
+    state.save = newSave;
+  },
+);
+
+let forcedLandscape = false;
 let pointerStartY: number | null = null;
 let divingByPointer = false;
 
-function updateRotateHint(): void {
-  if (!rotateHint) return;
+function updateRotateGate(): void {
+  if (!rotateGate) return;
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   const isPortrait = window.innerHeight > window.innerWidth * 1.05;
-  rotateHint.style.display = isTouch && isPortrait && !rotateDismissed ? 'flex' : 'none';
+  stage.classList.toggle('forced-landscape', forcedLandscape && isPortrait);
+  rotateGate.style.display = isTouch && isPortrait && !forcedLandscape ? 'flex' : 'none';
 }
 
-dismissRotate?.addEventListener('click', () => {
-  rotateDismissed = true;
-  updateRotateHint();
+forceBtn?.addEventListener('click', () => {
+  forcedLandscape = true;
+  updateRotateGate();
+  resize();
+});
+
+exitRotateBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  forcedLandscape = false;
+  updateRotateGate();
+  resize();
 });
 
 function resize(): void {
   const rect = canvas.getBoundingClientRect();
+  const isForced = stage.classList.contains('forced-landscape');
+  const cssW = isForced ? rect.height : rect.width;
+  const cssH = isForced ? rect.width : rect.height;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.max(1, Math.round((rect.width || LOGICAL_W) * dpr));
-  canvas.height = Math.max(1, Math.round((rect.height || LOGICAL_H) * dpr));
-  updateRotateHint();
+  canvas.width = Math.max(1, Math.round((cssW || LOGICAL_W) * dpr));
+  canvas.height = Math.max(1, Math.round((cssH || LOGICAL_H) * dpr));
+  updateRotateGate();
 }
 
+/** Accurately maps pointer coordinates into LOGICAL_W x LOGICAL_H even under CSS rotate(90deg)! */
 function toLogical(e: PointerEvent): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect();
+  const isForced = stage.classList.contains('forced-landscape');
+  if (isForced) {
+    return {
+      x: ((e.clientY - rect.top) / Math.max(1, rect.height)) * LOGICAL_W,
+      y: ((rect.right - e.clientX) / Math.max(1, rect.width)) * LOGICAL_H,
+    };
+  }
   return {
     x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * LOGICAL_W,
     y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * LOGICAL_H,
@@ -66,7 +100,7 @@ function prepareLaunch(): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (shop.open) return;
+  if (shop.open || loadedAssets < totalAssets) return;
   e.preventDefault();
   audio.unlock();
   const pt = toLogical(e);
@@ -151,9 +185,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (state.mode !== 'playing' || pointerStartY === null || divingByPointer) return;
   const pt = toLogical(e);
-  if (pt.y - pointerStartY > 34) {
-    setDiving(state, true);
-  }
+  if (pt.y - pointerStartY > 34) setDiving(state, true);
 });
 
 const stopDive = () => {
@@ -165,7 +197,7 @@ canvas.addEventListener('pointerup', stopDive);
 canvas.addEventListener('pointercancel', stopDive);
 
 window.addEventListener('keydown', (e) => {
-  if (shop.open) return;
+  if (shop.open || loadedAssets < totalAssets) return;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') {
     setDiving(state, true);
     return;
@@ -186,20 +218,31 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
-  if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-    setDiving(state, false);
-  }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') setDiving(state, false);
 });
 
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(resize).observe(stage);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 resize();
 
+// Auto-update Service Worker so iPhone Home Screen never stays stuck on old cache!
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.__INLINE_ASSETS__) {
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
   });
 }
 
@@ -208,20 +251,24 @@ function frame(now: number): void {
   try {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
-    if (!shop.open) {
-      stepWorld(state, dt, (sfx) => audio.play(sfx));
-      if (state.mode === 'playing' || state.mode === 'underwater') {
-        audio.updateMusicState(state.zoneId, state.rushTimer > 0);
+    if (loadedAssets < totalAssets) {
+      renderLoading(ctx, loadedAssets, totalAssets, canvas.width, canvas.height);
+    } else {
+      if (!shop.open) {
+        stepWorld(state, dt, (sfx) => audio.play(sfx));
+        if (state.mode === 'playing' || state.mode === 'underwater') {
+          audio.updateMusicState(state.zoneId, state.rushTimer > 0);
+        }
       }
+      renderGame(ctx, state, assets, audio.muted, audio.musicMuted, canvas.width, canvas.height);
     }
-    renderGame(ctx, state, assets, audio.muted, audio.musicMuted, canvas.width, canvas.height);
   } catch (err) {
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#0b1120';
+      ctx.fillStyle = '#0ea5e9';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#fca5a5';
-      ctx.font = 'bold 24px system-ui, sans-serif';
+      ctx.fillStyle = '#261c47';
+      ctx.font = 'bold 22px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
         `Erro: ${String(err instanceof Error ? err.message : err).slice(0, 48)}`,

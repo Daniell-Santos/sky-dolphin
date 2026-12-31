@@ -10,7 +10,10 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Sky Dolphin" />
-    <meta name="theme-color" content="#0ea5e9" />
+    <meta name="theme-color" content="#38bdf8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>Sky Dolphin</title>
@@ -28,10 +31,30 @@
         width: 100%;
         height: 100dvh;
         overflow: hidden;
-        background: #0b1120;
+        background: #0ea5e9;
         overscroll-behavior: none;
         touch-action: none;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family: 'Fredoka', 'Arial Rounded MT Bold', ui-rounded, system-ui, sans-serif;
+      }
+      #stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        background: #0ea5e9;
+      }
+      #stage.forced-landscape {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 100dvh;
+        height: 100dvw;
+        transform: translate(-50%, -50%) rotate(90deg);
+        transform-origin: center center;
+        padding: 0;
+        z-index: 10;
       }
       #game {
         display: block;
@@ -40,40 +63,80 @@
         touch-action: none;
         cursor: pointer;
       }
-      #rotate-hint {
-        position: fixed;
-        inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px;
+      #exit-rotate-btn {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 35;
         display: none;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 14px;
-        border-radius: 14px;
-        background: rgba(11, 17, 32, 0.88);
-        border: 1px solid rgba(125, 211, 252, 0.4);
-        color: #f8fafc;
-        font-size: 13px;
+        border: 2.5px solid #261c47;
+        border-radius: 12px;
+        background: #fff7e6;
+        color: #261c47;
+        font-family: inherit;
         font-weight: 700;
-        backdrop-filter: blur(8px);
-        z-index: 20;
+        font-size: 11px;
+        padding: 4px 9px;
+        box-shadow: 0 2px 0 #261c47;
+        cursor: pointer;
       }
-      #rotate-hint button {
-        border: 0;
-        border-radius: 10px;
-        background: #38bdf8;
-        color: #0b1120;
-        font-weight: 800;
-        font-size: 12px;
-        padding: 6px 10px;
+      #stage.forced-landscape #exit-rotate-btn {
+        display: inline-block;
+      }
+      #rotate-gate {
+        position: fixed;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+        background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 65%, #fef3c7 100%);
+        color: #261c47;
+        z-index: 50;
+      }
+      .rotate-phone {
+        font-size: 62px;
+        display: inline-block;
+        animation: tiltPhone 1.8s ease-in-out infinite;
+      }
+      @keyframes tiltPhone {
+        0%, 20% { transform: rotate(0deg); }
+        55%, 80% { transform: rotate(-90deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .gate-btn {
+        border: 3.5px solid #261c47;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #4ade80, #16a34a);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 700;
+        padding: 12px 22px;
+        box-shadow: 0 5px 0 #166534;
         cursor: pointer;
       }
     </style>
   </head>
   <body>
-    <canvas id="game" width="1688" height="780"></canvas>
-    <div id="rotate-hint" role="status">
-      <span>Gire o iPhone deitado para jogar melhor</span>
-      <button id="dismiss-rotate" type="button">OK</button>
+    <div id="stage">
+      <canvas id="game" width="1688" height="780"></canvas>
+      <button id="exit-rotate-btn" type="button">↻ Sair 90°</button>
+    </div>
+    <div id="rotate-gate" role="dialog" aria-label="Gire o iPhone deitado">
+      <div class="rotate-phone">📱</div>
+      <div style="font-size:26px;font-weight:700;color:#fff;text-shadow:0 3px 0 #261c47;">
+        GIRE O IPHONE DEITADO!
+      </div>
+      <div style="font-size:15px;font-weight:600;max-width:290px;">
+        Assim todos os botões, Skins e 🏆 Recordes aparecem perfeitos!
+      </div>
+      <button id="force-landscape-btn" class="gate-btn" type="button">
+        Trava ligada? Forçar Deitado (90°)
+      </button>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>

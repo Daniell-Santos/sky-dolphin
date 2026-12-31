@@ -19,6 +19,34 @@ function nextId(state: GameState): number {
   return state.entitySeq;
 }
 
+export function getHazardPoolForY(y: number): readonly HazardKind[] {
+  if (y < 1100) return ['seagull', 'mine'];
+  if (y < 2900) return ['thunder', 'tnt'];
+  if (y < 5200) return ['drone', 'plasma'];
+  if (y < 8200) return ['ufo', 'asteroid'];
+  return ['jellyfish', 'asteroid'];
+}
+
+function getHazardWidth(kind: HazardKind): number {
+  switch (kind) {
+    case 'thunder':
+      return 108;
+    case 'drone':
+    case 'ufo':
+    case 'seagull':
+      return 76;
+    case 'jellyfish':
+    case 'plasma':
+      return 72;
+    case 'asteroid':
+    case 'mine':
+      return 66;
+    case 'tnt':
+    default:
+      return 62;
+  }
+}
+
 function generateChunk(state: GameState, cx: number, by: number): void {
   const key = `${cx}:${by}`;
   if (state.generatedChunks.has(key)) return;
@@ -28,7 +56,7 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   const x0 = cx * CHUNK_W;
   const y0 = Math.max(95, by * BAND_H + 50);
 
-  // 1) Bouncy clouds arranged in climbable diagonal steps across every band
+  // 1) Sky Whale pastel bouncy clouds (3 variations!)
   const cloudCount = by === 0 ? 2 : 1 + (rng() > 0.35 ? 1 : 0);
   for (let i = 0; i < cloudCount; i += 1) {
     const wx = x0 + 70 + i * (CHUNK_W / cloudCount) + rng() * 140;
@@ -39,14 +67,15 @@ function generateChunk(state: GameState, cx: number, by: number): void {
       x: wx,
       y: wy,
       baseY: wy,
-      w: 132 + rng() * 28,
+      w: 128 + rng() * 26,
+      variant: Math.floor(rng() * 3) as 0 | 1 | 2,
       phase: rng() * Math.PI * 2,
       squish: 0,
       cooldown: 0,
     });
   }
 
-  // 2) Tighter donut economy: sparser arcs higher up so fuel strategy matters
+  // 2) Tighter diagonal donut arcs
   const arcChance = by >= 2 ? 0.45 : 0.56;
   if (rng() < arcChance) {
     const arcX = x0 + 60 + rng() * 140;
@@ -71,7 +100,7 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     }
   }
 
-  // 3) Rare Special Donut Events: Rainbow Donut (Sugar Rush) & Donut Pile
+  // 3) Rare Rainbow Donut & Donut Pile
   if (cx >= 2 && rng() < 0.065) {
     state.items.push({
       id: nextId(state),
@@ -96,7 +125,7 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     });
   }
 
-  // 4) Turbo Rings floating along diagonal climb lines (by >= 1)
+  // 4) Turbo Rings (by >= 1)
   if (by >= 1 && rng() < 0.26) {
     state.rings.push({
       id: nextId(state),
@@ -108,7 +137,7 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     });
   }
 
-  // 5) Crazy Combo Boost Objects (only unlocked ones appear)
+  // 5) Crazy Combo Boost Objects
   const unlocked = state.save.unlockedBoosts;
   if (unlocked.length > 0 && cx >= 0 && rng() < (by >= 1 ? 0.44 : 0.34)) {
     const kind: BoostKind = unlocked[Math.floor(rng() * unlocked.length)];
@@ -126,18 +155,17 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     });
   }
 
-  // 6) Ramping altitude hazards (Estratosfera/Espaço/Galáxia up to 72%)
-  if (cx >= 1 && rng() < Math.min(0.72, 0.38 + by * 0.06)) {
-    const pool: HazardKind[] =
-      by <= 1 ? ['thunder', 'octopus'] : ['thunder', 'tnt', 'octopus', 'crow'];
-    const kind = pool[Math.floor(rng() * pool.length)];
+  // 6) World-exclusive Hazards & Animals strictly by altitude band!
+  if (cx >= 1 && rng() < Math.min(0.74, 0.4 + by * 0.06)) {
     const wy = y0 + 90 + rng() * (BAND_H - 160);
+    const pool = getHazardPoolForY(wy);
+    const kind = pool[Math.floor(rng() * pool.length)];
     state.hazards.push({
       id: nextId(state),
       x: x0 + 180 + rng() * 270,
       y: wy,
       baseY: wy,
-      w: kind === 'thunder' ? 112 : kind === 'tnt' ? 62 : 70,
+      w: getHazardWidth(kind),
       kind,
       phase: rng() * Math.PI * 2,
       cooldown: 0,
@@ -146,7 +174,6 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   }
 }
 
-/** Populates 2D spatial chunks ahead, ABOVE, and BELOW the dolphin's diagonal path. */
 export function ensureChunks(state: GameState): void {
   const curChunk = Math.max(0, Math.floor(state.dolphin.x / CHUNK_W));
   const curBand = Math.max(0, Math.floor(state.dolphin.y / BAND_H));
@@ -180,7 +207,7 @@ export function ensureChunks(state: GameState): void {
   );
 }
 
-/** Spawns underwater bonus trail + geyser point when Snorkel rescue triggers. */
+/** Spawns underwater bonus trail + 2 sea mines + geyser point during Snorkel rescue. */
 export function spawnUnderwaterRun(state: GameState): void {
   const startX = state.dolphin.x + 120;
   for (let i = 0; i < 8; i += 1) {
@@ -195,5 +222,9 @@ export function spawnUnderwaterRun(state: GameState): void {
       collected: false,
     });
   }
+  state.hazards.push(
+    { id: nextId(state), x: startX + 340, y: -155, baseY: -155, w: 62, kind: 'mine', phase: 0, cooldown: 0, hit: false },
+    { id: nextId(state), x: startX + 640, y: -95, baseY: -95, w: 62, kind: 'mine', phase: 1.8, cooldown: 0, hit: false },
+  );
   state.geyserX = startX + 860;
 }
