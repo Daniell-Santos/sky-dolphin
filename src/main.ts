@@ -106,7 +106,7 @@ function hitPad(
 }
 
 function prepareLaunch(): void {
-  state = createInitialState('launching', loadSave());
+  state = createInitialState('launching', state.save);
   startLaunchAim(state);
 }
 
@@ -199,8 +199,14 @@ canvas.addEventListener('pointerdown', (e) => {
       return;
     }
     if (hit(pt, BUTTON_RECTS.pauseHome)) {
+      const beforeCoins = state.save.coins - state.runCoins;
+      const saved = state.save;
       finishRun(state);
-      state = createInitialState('title', loadSave());
+      const totalEarned = Math.max(0, saved.coins - beforeCoins);
+      state = createInitialState('title', saved);
+      if (totalEarned > 0) {
+        shop.showToast(`🪙 +${totalEarned} moedas salvas! Cofre: ${saved.coins}`, 2600);
+      }
       return;
     }
     return;

@@ -127,19 +127,26 @@ export function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveDa
   };
 }
 
+let memorySave: SaveData | null = null;
+
 export function loadSave(): SaveData {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultSave();
-    return normalizeSave(JSON.parse(raw) as Partial<SaveData>);
+    if (raw) {
+      const parsed = normalizeSave(JSON.parse(raw) as Partial<SaveData>);
+      memorySave = parsed;
+      return parsed;
+    }
   } catch {
-    return createDefaultSave();
+    // Fallback to in-memory save inside sandboxed WKWebView iframes / Private Mode
   }
+  return memorySave ? normalizeSave(memorySave) : createDefaultSave();
 }
 
 export function persistSave(data: SaveData): void {
+  memorySave = normalizeSave(data);
   try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(data));
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(memorySave));
   } catch {
     // Ignore storage errors inside sandboxed WKWebView iframes
   }

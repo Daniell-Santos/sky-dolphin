@@ -33,7 +33,7 @@ import {
   getUpgradeCost,
   SKINS,
 } from './shop.ts';
-import { createDefaultSave, exportSaveCode, importSaveCode } from './storage.ts';
+import { createDefaultSave, exportSaveCode, importSaveCode, loadSave, persistSave } from './storage.ts';
 import { getHazardPoolForY } from './worldGen.ts';
 import { DIFFICULTY_CONFIG, getZoneForY } from './zones.ts';
 
@@ -426,4 +426,16 @@ test('exiting from pause via finishRun saves earned coins and records at pause p
   assert.equal(save.topRuns.length, 1);
   assert.equal(save.topRuns[0].score, 1350);
   assert.equal(save.topRuns[0].altitudeM, 920);
+});
+
+test('persistSave and loadSave preserve coins and records in memory without localStorage', () => {
+  const save = createDefaultSave();
+  save.coins = 215;
+  save.bestScore = 1880;
+  save.bestAltitudeM = 740;
+  persistSave(save);
+  const reloaded = loadSave();
+  assert.equal(reloaded.coins, 215);
+  assert.equal(reloaded.bestScore, 1880);
+  assert.equal(reloaded.bestAltitudeM, 740);
 });

@@ -1766,7 +1766,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v7.2', 14, LOGICAL_H - 14);
+  ctx.fillText('v7.3', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
