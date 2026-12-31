@@ -1,9 +1,12 @@
 export type GameMode = 'title' | 'launching' | 'playing' | 'underwater' | 'gameover';
 
+export type DifficultyId = 'normal' | 'hard' | 'hardcore';
+
 export type ZoneId =
   | 'submarino'
   | 'cidade'
   | 'ceu'
+  | 'doces'
   | 'estratosfera'
   | 'espaco'
   | 'hiperespaco';
@@ -17,6 +20,10 @@ export type UpgradeId = 'startDonuts' | 'boostPower' | 'rushDuration' | 'magnet'
 export type BoostKind =
   | 'trampoline'
   | 'balloon'
+  | 'pizza'
+  | 'money'
+  | 'monkey'
+  | 'lips'
   | 'golden_toilet'
   | 'rocket'
   | 'flying_moto';
@@ -24,6 +31,7 @@ export type BoostKind =
 export type HazardKind =
   | 'seagull'
   | 'mine'
+  | 'plant'
   | 'thunder'
   | 'tnt'
   | 'drone'
@@ -67,12 +75,17 @@ export interface CloudPlatform {
   id: number;
   x: number;
   y: number;
+  baseX: number;
   baseY: number;
   w: number;
   variant: 0 | 1 | 2;
   phase: number;
   squish: number;
   cooldown: number;
+  fragile?: boolean;
+  broken?: boolean;
+  moveAmp?: number;
+  moveSpeed?: number;
 }
 
 export interface DonutItem {
@@ -164,6 +177,7 @@ export interface RunRecord {
   distanceM: number;
   zone: ZoneId;
   date: string;
+  difficulty?: DifficultyId;
 }
 
 export interface SaveData {
@@ -184,10 +198,13 @@ export interface SaveData {
   unlockedBoosts: BoostKind[];
   unlockedSkins: SkinId[];
   equippedSkin: SkinId;
+  difficulty: DifficultyId;
 }
 
 export interface GameState {
   mode: GameMode;
+  paused: boolean;
+  difficulty: DifficultyId;
   time: number;
   entitySeq: number;
   launchPhase: number;
@@ -205,6 +222,7 @@ export interface GameState {
   comboCount: number;
   comboTimer: number;
   comboChain: BoostKind[];
+  comboWords: string[];
   comboTitle: string;
   comboTitleTimer: number;
   rushTimer: number;
@@ -247,8 +265,10 @@ export type AssetKey =
   | 'cloud_1'
   | 'cloud_2'
   | 'cloud_3'
+  | 'cloud_fragile'
   | 'hz_seagull'
   | 'hz_mine'
+  | 'hz_plant'
   | 'hz_thunder'
   | 'hz_tnt'
   | 'hz_drone'
@@ -262,6 +282,10 @@ export type AssetKey =
   | 'donut_rainbow'
   | 'boost_trampoline'
   | 'boost_balloon'
+  | 'boost_pizza'
+  | 'boost_monkey'
+  | 'boost_money'
+  | 'boost_lips'
   | 'boost_toilet'
   | 'boost_rocket'
   | 'boost_moto';

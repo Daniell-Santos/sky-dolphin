@@ -14,7 +14,7 @@ import type {
   TurboRing,
 } from './types.ts';
 import { ensureChunks, spawnUnderwaterRun } from './worldGen.ts';
-import { getZoneForY, worldXToMeters, worldYToMeters } from './zones.ts';
+import { DIFFICULTY_CONFIG, getZoneForY, worldXToMeters, worldYToMeters } from './zones.ts';
 
 const RAINBOW = ['#ff3b6b', '#ff9f1c', '#ffe66d', '#2ec4b6', '#3a86ff', '#a855f7'];
 const SPRINKLES = ['#ffe66d', '#2ec4b6', '#ff69b4', '#ffffff', '#60a5fa'];
@@ -23,10 +23,16 @@ const ZONE_RANK: Record<GameState['zoneId'], number> = {
   submarino: 0,
   cidade: 1,
   ceu: 2,
-  estratosfera: 3,
-  espaco: 4,
-  hiperespaco: 5,
+  doces: 3,
+  estratosfera: 4,
+  espaco: 5,
+  hiperespaco: 6,
 };
+
+export function togglePause(state: GameState, forced?: boolean): boolean {
+  state.paused = forced !== undefined ? forced : !state.paused;
+  return state.paused;
+}
 
 function addBurst(
   state: GameState,
@@ -62,11 +68,15 @@ export function createInitialState(
   mode: GameMode = 'title',
   save: SaveData = createDefaultSave(),
 ): GameState {
-  const startDonuts = 4 + save.upgrades.startDonuts * 2;
+  const difficulty = save.difficulty ?? 'hard';
+  const diffCfg = DIFFICULTY_CONFIG[difficulty];
+  const startDonuts = Math.min(diffCfg.maxStartDonuts, diffCfg.startDonutsBase + save.upgrades.startDonuts);
   const rushMax = 4.0 + save.upgrades.rushDuration * 1.0;
 
   const state: GameState = {
     mode,
+    paused: false,
+    difficulty,
     time: 0,
     entitySeq: 0,
     launchPhase: 0,
@@ -84,6 +94,7 @@ export function createInitialState(
     comboCount: 0,
     comboTimer: 0,
     comboChain: [],
+    comboWords: [],
     comboTitle: '',
     comboTitleTimer: 0,
     rushTimer: 0,
@@ -114,8 +125,8 @@ export function createInitialState(
       trail: [],
     },
     clouds: [
-      { id: 1, x: 320, y: 260, baseY: 260, w: 148, variant: 0, phase: 0, squish: 0, cooldown: 0 },
-      { id: 2, x: 580, y: 470, baseY: 470, w: 142, variant: 1, phase: 1.2, squish: 0, cooldown: 0 },
+      { id: 1, x: 320, y: 260, baseX: 320, baseY: 260, w: 84 * diffCfg.cloudScale, variant: 0, phase: 0, squish: 0, cooldown: 0 },
+      { id: 2, x: 580, y: 470, baseX: 580, baseY: 470, w: 78 * diffCfg.cloudScale, variant: 1, phase: 1.2, squish: 0, cooldown: 0 },
     ],
     items: [],
     rings: [],
@@ -210,10 +221,11 @@ export function applyTapBoost(
     return false;
   }
   const boostMult = 1 + (state.save.upgrades.boostPower - 1) * 0.09;
+  const d = state.dolphin;
   state.donuts -= 1;
-  state.dolphin.vy = Math.max(state.dolphin.vy * 0.18, 0) + 495 * boostMult;
-  state.dolphin.vx = Math.max(295, Math.min(560, state.dolphin.vx + 50 * boostMult));
-  state.dolphin.squash = 1.24;
+  d.vy = Math.max(d.vy * 0.16, 0) + 455 * boostMult;
+  d.vx = Math.max(285, Math.min(545, d.vx + 42 * boostMult));
+  d.squash = 1.24;
   if (screenX !== undefined && screenY !== undefined) {
     state.ripples.push({ x: screenX, y: screenY, r: 8, life: 0.38, maxLife: 0.38 });
   }
@@ -227,13 +239,18 @@ export function applyCloudBounce(state: GameState, cloud: CloudPlatform): void {
   cloud.cooldown = 0.35;
   cloud.squish = 1;
   state.dolphin.y = cloud.y + 26;
-  state.dolphin.vy = Math.max(state.dolphin.vy, superBounce ? 725 : 605);
-  state.dolphin.vx = Math.max(310, Math.min(590, state.dolphin.vx + (superBounce ? 68 : 45)));
+  state.dolphin.vy = Math.max(state.dolphin.vy, superBounce ? 700 : 540);
+  state.dolphin.vx = Math.max(295, Math.min(590, state.dolphin.vx + (superBounce ? 62 : 34)));
   state.dolphin.squash = superBounce ? 0.72 : 0.78;
   state.comboCount += 1;
   state.runBounces += 1;
   state.comboTimer = 3.4;
   if (state.comboCount > state.save.bestCombo) state.save.bestCombo = state.comboCount;
+
+  if (cloud.fragile) {
+    cloud.broken = true;
+    addBurst(state, cloud.x, cloud.y + 10, ['#ffffff', '#e9d5ff', '#d8b4fe'], 18, 190, 4.2);
+  }
 
   const mult = Math.min(5, 1 + Math.floor(state.comboCount / 3));
   if (state.mode === 'playing') {
@@ -391,9 +408,19 @@ export function applyHazardHit(state: GameState, hazard: HazardItem): boolean {
   hazard.hit = hazard.kind !== 'thunder' && hazard.kind !== 'ufo';
   state.comboCount = 0;
   state.comboChain = [];
+  state.comboWords = [];
   state.comboTimer = 0;
   state.zapTimer = 0.42;
   state.shakeTimer = 0.3;
+
+  const diffCfg = DIFFICULTY_CONFIG[state.difficulty];
+  const heavy = ['mine', 'tnt', 'asteroid', 'plant'].includes(hazard.kind);
+  const drain = Math.min(
+    state.donuts,
+    diffCfg.hazardDonutDrain + (heavy && state.difficulty !== 'normal' ? 1 : 0),
+  );
+  state.donuts -= drain;
+  const drainTag = drain > 0 ? ` -${drain}🍩` : '';
 
   switch (hazard.kind) {
     case 'seagull':
@@ -401,55 +428,61 @@ export function applyHazardHit(state: GameState, hazard: HazardItem): boolean {
       state.dolphin.vy = -120;
       state.crowBlindTimer = 1.1;
       addBurst(state, hazard.x, hazard.y, ['#ffffff', '#cbd5e1', '#fbbf24'], 14, 175, 3.8);
-      addPopup(state, hazard.x, hazard.y + 30, 'GAIVOTA!', '#f8fafc');
+      addPopup(state, hazard.x, hazard.y + 30, `GAIVOTA!${drainTag}`, '#f8fafc');
+      break;
+    case 'plant':
+      state.dolphin.vx = Math.max(180, state.dolphin.vx * 0.62);
+      state.dolphin.vy = -240;
+      addBurst(state, hazard.x, hazard.y, ['#4ade80', '#ef4444', '#fde047'], 16, 195, 4.2);
+      addPopup(state, hazard.x, hazard.y + 30, `MORDIDA!${drainTag}`, '#4ade80');
       break;
     case 'mine':
       state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.65);
       state.dolphin.vy = -260;
       addBurst(state, hazard.x, hazard.y, ['#fb923c', '#ef4444', '#94a3b8'], 18, 220, 4.4);
-      addPopup(state, hazard.x, hazard.y + 30, 'MINA!', '#fb923c');
+      addPopup(state, hazard.x, hazard.y + 30, `MINA!${drainTag}`, '#fb923c');
       break;
     case 'tnt':
       state.dolphin.vy = -340;
       state.dolphin.vx = Math.max(195, state.dolphin.vx * 0.7);
       addBurst(state, hazard.x, hazard.y, ['#fde047', '#fb923c', '#ef4444', '#ffffff'], 22, 240, 4.8);
-      addPopup(state, hazard.x, hazard.y + 34, 'BOOM!', '#fb923c');
+      addPopup(state, hazard.x, hazard.y + 34, `BOOM!${drainTag}`, '#fb923c');
       break;
     case 'drone':
       state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.6);
       state.dolphin.vy = -180;
       addBurst(state, hazard.x, hazard.y, ['#38bdf8', '#fde047', '#475569'], 16, 190, 4.0);
-      addPopup(state, hazard.x, hazard.y + 30, 'DRONE!', '#7dd3fc');
+      addPopup(state, hazard.x, hazard.y + 30, `DRONE!${drainTag}`, '#7dd3fc');
       break;
     case 'plasma':
       state.dolphin.vy = -280;
       state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.62);
       addBurst(state, hazard.x, hazard.y, ['#e879f9', '#a855f7', '#ffffff'], 20, 230, 4.6);
-      addPopup(state, hazard.x, hazard.y + 32, 'PLASMA!', '#e879f9');
+      addPopup(state, hazard.x, hazard.y + 32, `PLASMA!${drainTag}`, '#e879f9');
       break;
     case 'ufo':
       state.dolphin.vx = Math.max(170, state.dolphin.vx * 0.48);
       state.ufoGlowTimer = 1.6;
       addBurst(state, hazard.x, hazard.y, ['#4ade80', '#22d3ee', '#fef08a'], 18, 200, 4.2);
-      addPopup(state, hazard.x, hazard.y + 32, 'ABDUZIDO!', '#4ade80');
+      addPopup(state, hazard.x, hazard.y + 32, `ABDUZIDO!${drainTag}`, '#4ade80');
       break;
     case 'asteroid':
       state.dolphin.vy = -350;
       state.dolphin.vx = Math.max(185, state.dolphin.vx * 0.72);
       addBurst(state, hazard.x, hazard.y, ['#f97316', '#fde047', '#78350f'], 22, 240, 4.8);
-      addPopup(state, hazard.x, hazard.y + 32, 'METEORO!', '#fb923c');
+      addPopup(state, hazard.x, hazard.y + 32, `METEORO!${drainTag}`, '#fb923c');
       break;
     case 'jellyfish':
       state.dolphin.vy = -220;
       state.dolphin.vx = Math.max(190, state.dolphin.vx * 0.66);
       addBurst(state, hazard.x, hazard.y, ['#f472b6', '#22d3ee', '#c084fc'], 18, 200, 4.2);
-      addPopup(state, hazard.x, hazard.y + 32, 'CHOQUE CÓSMICO!', '#f472b6');
+      addPopup(state, hazard.x, hazard.y + 32, `CHOQUE CÓSMICO!${drainTag}`, '#f472b6');
       break;
     case 'thunder':
     default:
       state.dolphin.vy = -250;
       addBurst(state, hazard.x, hazard.y, ['#fde047', '#67e8f9', '#c084fc'], 16, 190, 3.8);
-      addPopup(state, hazard.x, hazard.y + 30, 'ZAP!', '#fde047');
+      addPopup(state, hazard.x, hazard.y + 30, `ZAP!${drainTag}`, '#fde047');
       break;
   }
   return true;
@@ -489,7 +522,7 @@ export function finishRun(state: GameState): void {
   const dateStr = new Date().toLocaleDateString('pt-BR');
   state.save.topRuns = [
     ...state.save.topRuns,
-    { score: sc, altitudeM: altM, distanceM: distM, zone: maxZoneId, date: dateStr },
+    { score: sc, altitudeM: altM, distanceM: distM, zone: maxZoneId, date: dateStr, difficulty: state.difficulty },
   ]
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
@@ -502,6 +535,10 @@ export function stepWorld(
   dt: number,
   onSfx?: (sfx: SfxType) => void,
 ): void {
+  if (state.paused) return;
+  const diffCfg = DIFFICULTY_CONFIG[state.difficulty];
+  const distSpeedMult = 1 + Math.min(0.6, (state.worldDistance / 400) * diffCfg.speedScaleRate);
+
   state.time += dt;
   const d = state.dolphin;
   const launching = state.mode === 'launching';
@@ -523,6 +560,7 @@ export function stepWorld(
     if (state.comboTimer === 0) {
       state.comboCount = 0;
       state.comboChain = [];
+      state.comboWords = [];
     }
   }
 
@@ -578,16 +616,16 @@ export function stepWorld(
       }
     } else {
       const zone = getZoneForY(d.y);
-      d.vy -= zone.gravity * dt;
+      d.vy -= zone.gravity * diffCfg.gravityMult * dt;
       if (state.diving) {
         d.vy -= 1480 * dt;
         d.vx = Math.min(620, d.vx + 35 * dt);
       } else {
-        d.vx = Math.max(200, d.vx - 30 * dt);
+        d.vx = Math.max(205 * distSpeedMult, d.vx - 26 * dt);
       }
       d.x += d.vx * dt;
       d.y += d.vy * dt;
-      state.score += (Math.max(0, d.vx) * 0.02 + Math.max(0, d.vy) * 0.015) * dt;
+      state.score += (Math.max(0, d.vx) * 0.02 + Math.max(0, d.vy) * 0.015) * diffCfg.scoreMult * dt;
     }
 
     state.worldDistance = worldXToMeters(d.x);
@@ -638,6 +676,10 @@ export function stepWorld(
   updateCamera(state.camera, d, state.mode === 'underwater', dt);
 
   for (const c of state.clouds) {
+    if (c.broken) continue;
+    if (c.moveAmp && c.moveAmp > 0) {
+      c.x = c.baseX + Math.sin(state.time * (c.moveSpeed ?? 1.5) + c.phase) * c.moveAmp;
+    }
     c.y = c.baseY + Math.sin(state.time * 1.9 + c.phase) * 7;
     if (c.squish > 0) c.squish = Math.max(0, c.squish - dt * 4.2);
     if (c.cooldown > 0) c.cooldown -= dt;
@@ -645,7 +687,7 @@ export function stepWorld(
     if (playing && c.cooldown <= 0 && d.vy <= 80) {
       const dx = Math.abs(d.x - c.x);
       const dy = d.y - c.y;
-      if (dx < c.w * 0.48 && dy > -14 && dy < 42) {
+      if (dx < c.w * 0.43 && dy > -12 && dy < 34) {
         applyCloudBounce(state, c);
         onSfx?.('bounce');
       }
@@ -675,16 +717,21 @@ export function stepWorld(
   // Per-world hazard movement patterns
   for (const hz of state.hazards) {
     hz.y = hz.baseY + Math.sin(state.time * 2.4 + hz.phase) * (hz.kind === 'seagull' || hz.kind === 'jellyfish' ? 22 : 10);
-    if (hz.kind === 'seagull') hz.x -= 82 * dt;
-    else if (hz.kind === 'drone') hz.x -= 115 * dt;
-    else if (hz.kind === 'asteroid') {
-      hz.x -= 130 * dt;
+    if (hz.kind === 'seagull') {
+      hz.x -= 105 * distSpeedMult * dt;
+      hz.baseY += Math.sign(d.y - hz.baseY) * 28 * dt;
+    } else if (hz.kind === 'drone') {
+      hz.x -= 135 * distSpeedMult * dt;
+      hz.baseY += Math.sign(d.y - hz.baseY) * 28 * dt;
+    } else if (hz.kind === 'asteroid') {
+      hz.x -= 130 * distSpeedMult * dt;
       hz.baseY -= 95 * dt;
     }
     if (hz.cooldown > 0) hz.cooldown -= dt;
 
-    if ((playing || underwater) && !hz.hit && hz.cooldown <= 0) {
-      if (Math.abs(d.x - hz.x) < hz.w * 0.36 + 22 && Math.abs(d.y - hz.y) < 34) {
+    const thunderActive = hz.kind !== 'thunder' || Math.sin(state.time * 3.2 + hz.phase) > -0.25;
+    if ((playing || underwater) && !hz.hit && hz.cooldown <= 0 && thunderActive) {
+      if (Math.abs(d.x - hz.x) < hz.w * 0.42 + 18 && Math.abs(d.y - hz.y) < 30) {
         const damaged = applyHazardHit(state, hz);
         if (damaged) onSfx?.(hz.kind === 'tnt' || hz.kind === 'mine' || hz.kind === 'asteroid' ? 'boom' : 'zap');
         else onSfx?.('bounce');
@@ -692,7 +739,7 @@ export function stepWorld(
     }
   }
 
-  const magnetBase = 48 + (state.save.upgrades.magnet - 1) * 40;
+  const magnetBase = 32 + (state.save.upgrades.magnet - 1) * 32;
   const magnetRange = rushing ? 240 + magnetBase : magnetBase;
   for (const it of state.items) {
     if (it.collected) continue;
@@ -703,7 +750,7 @@ export function stepWorld(
     }
     const iy = it.y + Math.sin(state.time * 3.4 + it.phase) * (it.gravityBound ? 0 : 7);
 
-    if ((playing || underwater) && magnetRange > 48) {
+    if ((playing || underwater) && magnetRange > 32) {
       const dx = d.x - it.x;
       const dy = d.y - iy;
       const dist = Math.hypot(dx, dy);
@@ -714,7 +761,7 @@ export function stepWorld(
       }
     }
 
-    if ((playing || underwater) && Math.hypot(d.x - it.x, d.y - iy) < (rushing ? 56 : 42)) {
+    if ((playing || underwater) && Math.hypot(d.x - it.x, d.y - iy) < (rushing ? 48 : 30)) {
       const kind = collectDonut(state, it);
       onSfx?.(kind === 'rainbow' ? 'rush' : kind === 'pile' ? 'pile' : 'donut');
     }

@@ -22,6 +22,7 @@ import {
   setDiving,
   startLaunchAim,
   stepWorld,
+  togglePause,
 } from './physics.ts';
 import {
   buyComboObject,
@@ -33,22 +34,24 @@ import {
 } from './shop.ts';
 import { createDefaultSave, exportSaveCode, importSaveCode } from './storage.ts';
 import { getHazardPoolForY } from './worldGen.ts';
-import { getZoneForY } from './zones.ts';
+import { DIFFICULTY_CONFIG, getZoneForY } from './zones.ts';
 
-test('getZoneForY resolves all 6 physical altitude zones', () => {
+test('getZoneForY resolves all 7 physical altitude zones including doces', () => {
   assert.equal(getZoneForY(-50).id, 'submarino');
   assert.equal(getZoneForY(0).id, 'cidade');
   assert.equal(getZoneForY(1500).id, 'ceu');
-  assert.equal(getZoneForY(3500).id, 'estratosfera');
-  assert.equal(getZoneForY(6000).id, 'espaco');
+  assert.equal(getZoneForY(2800).id, 'doces');
+  assert.equal(getZoneForY(4500).id, 'estratosfera');
+  assert.equal(getZoneForY(6500).id, 'espaco');
   assert.equal(getZoneForY(8600).id, 'hiperespaco');
 });
 
 test('per-world hazard pools assign unique enemies to each biome', () => {
-  assert.deepEqual(getHazardPoolForY(400), ['seagull', 'mine']);
-  assert.deepEqual(getHazardPoolForY(1800), ['thunder', 'tnt']);
-  assert.deepEqual(getHazardPoolForY(3800), ['drone', 'plasma']);
-  assert.deepEqual(getHazardPoolForY(6200), ['ufo', 'asteroid']);
+  assert.deepEqual(getHazardPoolForY(400), ['seagull', 'plant']);
+  assert.deepEqual(getHazardPoolForY(1800), ['plant', 'thunder', 'tnt']);
+  assert.deepEqual(getHazardPoolForY(3000), ['thunder', 'tnt', 'drone']);
+  assert.deepEqual(getHazardPoolForY(4500), ['drone', 'plasma']);
+  assert.deepEqual(getHazardPoolForY(6500), ['ufo', 'asteroid']);
   assert.deepEqual(getHazardPoolForY(9000), ['jellyfish', 'asteroid']);
 });
 
@@ -62,19 +65,26 @@ test('all 6 full-art illustrated skins are purchasable and equippable', () => {
   }
 });
 
-test('exportSaveCode and importSaveCode round-trip safely', () => {
+test('exportSaveCode and importSaveCode support SD6 and legacy SD5 backups', () => {
   const save = createDefaultSave();
   save.coins = 321;
   save.bestScore = 1999;
   save.equippedSkin = 'halloween';
   save.unlockedSkins.push('halloween');
   const code = exportSaveCode(save);
-  assert.ok(code.startsWith('SD5-'));
+  assert.ok(code.startsWith('SD6-'));
   const restored = importSaveCode(code);
   assert.ok(restored !== null);
   assert.equal(restored!.coins, 321);
   assert.equal(restored!.bestScore, 1999);
   assert.equal(restored!.equippedSkin, 'halloween');
+  const v5Legacy = `SD5-${btoa(unescape(encodeURIComponent(JSON.stringify({ coins: 77, unlockedBoosts: ['trampoline', 'balloon'] }))))}`;
+  const restoredV5 = importSaveCode(v5Legacy);
+  assert.ok(restoredV5 !== null);
+  assert.equal(restoredV5!.coins, 77);
+  assert.equal(restoredV5!.difficulty, 'hard');
+  assert.ok(restoredV5!.unlockedBoosts.includes('pizza'));
+  assert.ok(restoredV5!.unlockedBoosts.includes('money'));
   assert.equal(importSaveCode('INVALID'), null);
 });
 
@@ -95,7 +105,7 @@ test('fast dive triggers Super Quicada on cloud bounce', () => {
   setDiving(state, true);
   applyCloudBounce(state, state.clouds[0]);
   assert.equal(state.diving, false);
-  assert.ok(state.dolphin.vy >= 725);
+  assert.ok(state.dolphin.vy >= 700);
 });
 
 test('turbo ring grants diagonal surge and advances mission', () => {
@@ -198,7 +208,7 @@ test('finishRun tracks topRuns (max 5), highestZone, and first_flight achievemen
   [120, 950, 400, 1500, 620, 2100, 300].forEach((sc, i) => {
     const state = createInitialState('playing', save);
     state.score = sc;
-    state.maxAltitudeM = i === 5 ? 1400 : 250;
+    state.maxAltitudeM = i === 5 ? 1600 : 250;
     state.dolphin.x = (i + 1) * 1000;
     finishRun(state);
     checkAchievements(state);
@@ -208,5 +218,101 @@ test('finishRun tracks topRuns (max 5), highestZone, and first_flight achievemen
   assert.equal(save.highestZone, 'espaco');
   assert.equal(save.topRuns.length, 5);
   assert.deepEqual(save.topRuns.map((r) => r.score), [2100, 1500, 950, 620, 400]);
+  assert.equal(save.topRuns[0].difficulty, save.difficulty);
   assert.ok(save.achievements.includes('first_flight'));
+});
+
+test('DIFFICULTY_CONFIG scales startDonuts and keeps cloud widths <= 90px', () => {
+  for (const id of ['normal', 'hard', 'hardcore'] as const) {
+    const save = createDefaultSave();
+    save.difficulty = id;
+    const state = createInitialState('playing', save);
+    const cfg = DIFFICULTY_CONFIG[id];
+    assert.equal(state.donuts, Math.min(cfg.maxStartDonuts, cfg.startDonutsBase + save.upgrades.startDonuts));
+    for (const c of state.clouds) {
+      assert.ok(c.w <= 90, `expected cloud width <= 90 for ${id}, got ${c.w}`);
+    }
+  }
+  const normalSave = createDefaultSave();
+  normalSave.difficulty = 'normal';
+  const hardSave = createDefaultSave();
+  hardSave.difficulty = 'hard';
+  const hardcoreSave = createDefaultSave();
+  hardcoreSave.difficulty = 'hardcore';
+  assert.ok(createInitialState('playing', normalSave).donuts > createInitialState('playing', hardSave).donuts);
+  assert.ok(createInitialState('playing', hardSave).donuts > createInitialState('playing', hardcoreSave).donuts);
+});
+
+test('fragile cloud breaks after 1 bounce', () => {
+  const state = createInitialState('playing');
+  const cloud = {
+    id: 901,
+    x: 300,
+    y: 260,
+    baseX: 300,
+    baseY: 260,
+    w: 75,
+    variant: 0 as const,
+    phase: 0,
+    squish: 0,
+    cooldown: 0,
+    fragile: true,
+  };
+  state.clouds.push(cloud);
+  applyCloudBounce(state, cloud);
+  assert.equal(cloud.broken, true);
+});
+
+test('hazard drains donuts including plant across difficulties', () => {
+  const hardSave = createDefaultSave();
+  hardSave.difficulty = 'hard';
+  const state = createInitialState('playing', hardSave);
+  state.donuts = 5;
+  const plant = { id: 910, x: 200, y: 300, baseY: 300, w: 50, kind: 'plant' as const, phase: 0, cooldown: 0, hit: false };
+  assert.equal(applyHazardHit(state, plant), true);
+  assert.equal(state.donuts, 3);
+  assert.equal(state.dolphin.vy, -240);
+  const seagull = { id: 911, x: 200, y: 300, baseY: 300, w: 56, kind: 'seagull' as const, phase: 0, cooldown: 0, hit: false };
+  assert.equal(applyHazardHit(state, seagull), true);
+  assert.equal(state.donuts, 2);
+});
+
+test('togglePause freezes stepWorld progression', () => {
+  const state = createInitialState('playing');
+  const x0 = state.dolphin.x;
+  const t0 = state.time;
+  assert.equal(togglePause(state), true);
+  stepWorld(state, 0.05);
+  assert.equal(state.dolphin.x, x0);
+  assert.equal(state.time, t0);
+  assert.equal(togglePause(state, false), false);
+  stepWorld(state, 0.05);
+  assert.ok(state.dolphin.x > x0);
+  assert.ok(state.time > t0);
+});
+
+test('comboWords records bizarre chain and caps at 5 entries', () => {
+  const state = createInitialState('playing');
+  const make = (id: number, kind: 'pizza' | 'money' | 'monkey' | 'golden_toilet' | 'lips' | 'rocket') => ({
+    id,
+    x: 200,
+    y: 300,
+    baseY: 300,
+    w: 52,
+    kind,
+    phase: 0,
+    cooldown: 0,
+    used: false,
+  });
+  applyBoostObject(state, make(1, 'pizza'));
+  applyBoostObject(state, make(2, 'money'));
+  applyBoostObject(state, make(3, 'monkey'));
+  applyBoostObject(state, make(4, 'golden_toilet'));
+  assert.deepEqual(state.comboWords, ['Pizza', 'Money', 'Monkey', 'Toilet']);
+  applyBoostObject(state, make(5, 'golden_toilet'));
+  assert.deepEqual(state.comboWords, ['Pizza', 'Money', 'Monkey', 'Double Toilet']);
+  applyBoostObject(state, make(6, 'lips'));
+  applyBoostObject(state, make(7, 'rocket'));
+  assert.equal(state.comboWords.length, 5);
+  assert.deepEqual(state.comboWords, ['Money', 'Monkey', 'Double Toilet', 'Kiss', 'Rocket']);
 });

@@ -12,7 +12,8 @@ import {
   UPGRADES,
 } from './shop.ts';
 import { exportSaveCode, importSaveCode, persistSave } from './storage.ts';
-import type { SaveData, ZoneId } from './types.ts';
+import type { DifficultyId, SaveData, ZoneId } from './types.ts';
+import { DIFFICULTY_CONFIG } from './zones.ts';
 
 export type ModalTab = 'upgrades' | 'combos' | 'skins' | 'records';
 
@@ -23,9 +24,16 @@ const ZONE_META: Record<ZoneId, { label: string; icon: string; rank: number }> =
   submarino: { label: 'Submarino', icon: '🌊', rank: 0 },
   cidade: { label: 'Cidade', icon: '🏙️', rank: 1 },
   ceu: { label: 'Céu', icon: '☁️', rank: 2 },
-  estratosfera: { label: 'Estratosfera', icon: '🌌', rank: 3 },
-  espaco: { label: 'Espaço', icon: '🪐', rank: 4 },
-  hiperespaco: { label: 'Galáxia', icon: '✨', rank: 5 },
+  doces: { label: 'Mundo Doce', icon: '🍭', rank: 3 },
+  estratosfera: { label: 'Estratosfera', icon: '🌌', rank: 4 },
+  espaco: { label: 'Espaço', icon: '🪐', rank: 5 },
+  hiperespaco: { label: 'Galáxia', icon: '✨', rank: 6 },
+};
+
+const DIFF_BADGE: Record<DifficultyId, string> = {
+  normal: 'N',
+  hard: 'D',
+  hardcore: 'H',
 };
 
 export async function shareRecord(save: SaveData): Promise<'shared' | 'copied' | 'failed'> {
@@ -187,7 +195,7 @@ export class ShopModal {
       const colorBar = document.createElement('div');
       colorBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center;';
       const lbl = document.createElement('span');
-      lbl.textContent = 'Cor (Clássico):';
+      lbl.textContent = 'Cor (Narval Roxo):';
       lbl.style.cssText = 'font-size:11px;font-weight:700;color:#475569;';
       colorBar.appendChild(lbl);
       for (const c of DOLPHIN_COLORS) {
@@ -338,7 +346,7 @@ export class ShopModal {
       }
     });
     const restoreBtn = this.candyBtn('📥 Restaurar', 'gold', true, () => {
-      const pasted = window.prompt('Cole o código SD5-... de backup:');
+      const pasted = window.prompt('Cole o código SD6-... (ou SD5-...) de backup:');
       if (!pasted) return;
       const parsed = importSaveCode(pasted);
       if (!parsed) {
@@ -403,15 +411,18 @@ export class ShopModal {
     } else {
       const head = document.createElement('div');
       head.style.cssText =
-        'display:grid;grid-template-columns:28px 1fr 56px 56px 92px 66px;gap:4px;font-size:10px;color:#64748b;font-weight:700;padding-bottom:3px;border-bottom:2px solid #e2e8f0;';
-      head.innerHTML = '<span>#</span><span>Pontos</span><span>Alt.</span><span>Dist.</span><span>Mundo</span><span>Data</span>';
+        'display:grid;grid-template-columns:28px 1fr 28px 54px 54px 100px 64px;gap:4px;font-size:10px;color:#64748b;font-weight:700;padding-bottom:3px;border-bottom:2px solid #e2e8f0;';
+      head.innerHTML = '<span>#</span><span>Pontos</span><span style="text-align:center;">Dif.</span><span>Alt.</span><span>Dist.</span><span>Mundo</span><span>Data</span>';
       tableWrap.appendChild(head);
       this.save.topRuns.forEach((r, idx) => {
         const meta = ZONE_META[r.zone] ?? ZONE_META.cidade;
+        const diffHtml = r.difficulty
+          ? `<span title="${DIFFICULTY_CONFIG[r.difficulty].label}" style="display:inline-block;min-width:18px;text-align:center;font-size:9px;font-weight:700;padding:1px 4px;border-radius:6px;border:1.5px solid #261c47;background:${DIFFICULTY_CONFIG[r.difficulty].color};color:#fff;">${DIFF_BADGE[r.difficulty]}</span>`
+          : '<span style="text-align:center;color:#94a3b8;">-</span>';
         const row = document.createElement('div');
         row.style.cssText =
-          'display:grid;grid-template-columns:28px 1fr 56px 56px 92px 66px;gap:4px;font-size:11px;font-weight:700;padding:4px 0;color:#261c47;align-items:center;';
-        row.innerHTML = `<span>#${idx + 1}</span><span style="color:#d97706;">${r.score}</span><span>${r.altitudeM}m</span><span>${r.distanceM}m</span><span>${meta.icon} ${meta.label}</span><span style="font-size:10px;color:#64748b;">${r.date}</span>`;
+          'display:grid;grid-template-columns:28px 1fr 28px 54px 54px 100px 64px;gap:4px;font-size:11px;font-weight:700;padding:4px 0;color:#261c47;align-items:center;';
+        row.innerHTML = `<span>#${idx + 1}</span><span style="color:#d97706;">${r.score}</span><span style="text-align:center;">${diffHtml}</span><span>${r.altitudeM}m</span><span>${r.distanceM}m</span><span>${meta.icon} ${meta.label}</span><span style="font-size:10px;color:#64748b;">${r.date}</span>`;
         tableWrap.appendChild(row);
       });
     }

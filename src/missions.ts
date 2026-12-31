@@ -10,6 +10,7 @@ export interface AchievementDef {
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'first_flight', label: '1º Voo', icon: '🐣', reward: 20 },
   { id: 'reach_ceu', label: 'No Céu', icon: '☁️', reward: 30 },
+  { id: 'reach_doces', label: 'Mundo Doce', icon: '🍭', reward: 40 },
   { id: 'reach_estrat', label: 'Estratosfera', icon: '🌌', reward: 45 },
   { id: 'reach_espaco', label: 'Astronauta', icon: '🪐', reward: 65 },
   { id: 'reach_galaxia', label: 'Galáxia', icon: '✨', reward: 100 },
@@ -62,7 +63,7 @@ export function updateMissionProgress(state: GameState, ev: MissionEvent): boole
   else if (
     m.id === 'reach_ceu' &&
     ev.type === 'zone' &&
-    (ev.zoneId === 'ceu' || ev.zoneId === 'estratosfera' || ev.zoneId === 'espaco' || ev.zoneId === 'hiperespaco')
+    (ev.zoneId === 'ceu' || ev.zoneId === 'doces' || ev.zoneId === 'estratosfera' || ev.zoneId === 'espaco' || ev.zoneId === 'hiperespaco')
   ) {
     m.progress = 1;
   } else if (
@@ -101,6 +102,7 @@ export function checkAchievements(state: GameState): string[] {
 
   if (state.save.totalRuns >= 1) grant('first_flight');
   if (state.zoneId === 'ceu' || state.save.highestZone === 'ceu') grant('reach_ceu');
+  if (state.zoneId === 'doces' || state.save.highestZone === 'doces') grant('reach_doces');
   if (state.zoneId === 'estratosfera' || state.save.highestZone === 'estratosfera') grant('reach_estrat');
   if (state.zoneId === 'espaco' || state.save.highestZone === 'espaco') grant('reach_espaco');
   if (state.zoneId === 'hiperespaco' || state.save.highestZone === 'hiperespaco') grant('reach_galaxia');

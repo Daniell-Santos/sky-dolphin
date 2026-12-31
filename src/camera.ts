@@ -7,9 +7,9 @@ export function createCamera(): CameraState {
   return {
     x: 0,
     y: 120,
-    zoom: 1,
-    anchorX: 0.23,
-    anchorY: 0.64,
+    zoom: 0.88,
+    anchorX: 0.22,
+    anchorY: 0.62,
   };
 }
 
@@ -35,8 +35,8 @@ export function updateCamera(
   const speedFactor = Math.max(0, Math.min(1, (speed - 280) / 520));
   const altFactor = Math.max(0, Math.min(1, dolphin.y / 4500));
   const targetZoom = underwater
-    ? 1.0
-    : Math.max(0.78, Math.min(1.02, 1.0 - speedFactor * 0.12 - altFactor * 0.1));
+    ? 0.96
+    : Math.max(0.74, Math.min(0.90, 0.89 - speedFactor * 0.08 - altFactor * 0.07));
 
   const k = Math.min(1, dt * 6.5);
   cam.anchorX += (targetAnchorX - cam.anchorX) * Math.min(1, dt * 4.5);

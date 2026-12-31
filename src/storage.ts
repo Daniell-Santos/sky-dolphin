@@ -1,10 +1,11 @@
-import type { BoostKind, DolphinColorId, RunRecord, SaveData, SkinId, ZoneId } from './types.ts';
+import type { BoostKind, DifficultyId, DolphinColorId, RunRecord, SaveData, SkinId, ZoneId } from './types.ts';
 
 export const STORAGE_KEY = 'sky_dolphin_save_v2';
 
-const VALID_ZONES: readonly ZoneId[] = ['submarino', 'cidade', 'ceu', 'estratosfera', 'espaco', 'hiperespaco'];
+const VALID_ZONES: readonly ZoneId[] = ['submarino', 'cidade', 'ceu', 'doces', 'estratosfera', 'espaco', 'hiperespaco'];
 const VALID_COLORS: readonly DolphinColorId[] = ['blue', 'pink', 'purple', 'gold', 'mint'];
 const VALID_SKINS: readonly SkinId[] = ['classic', 'halloween', 'natal', 'astronaut', 'pirate', 'narwhal'];
+const VALID_DIFFICULTIES: readonly DifficultyId[] = ['normal', 'hard', 'hardcore'];
 
 export function createDefaultSave(): SaveData {
   return {
@@ -28,9 +29,10 @@ export function createDefaultSave(): SaveData {
       magnet: 1,
       snorkel: 0,
     },
-    unlockedBoosts: ['trampoline', 'balloon'],
+    unlockedBoosts: ['trampoline', 'balloon', 'pizza', 'money'],
     unlockedSkins: ['classic'],
     equippedSkin: 'classic',
+    difficulty: 'hard',
   };
 }
 
@@ -73,6 +75,9 @@ export function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveDa
   const highestZone =
     raw.highestZone && VALID_ZONES.includes(raw.highestZone) ? raw.highestZone : 'cidade';
 
+  const difficulty: DifficultyId =
+    raw.difficulty && VALID_DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : 'hard';
+
   const topRuns: RunRecord[] = Array.isArray(raw.topRuns)
     ? raw.topRuns
         .filter((r): r is RunRecord => !!r && typeof r === 'object')
@@ -82,6 +87,9 @@ export function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveDa
           distanceM: Math.max(0, Math.floor(Number(r.distanceM) || 0)),
           zone: VALID_ZONES.includes(r.zone) ? r.zone : 'cidade',
           date: typeof r.date === 'string' ? r.date : '',
+          ...(r.difficulty && VALID_DIFFICULTIES.includes(r.difficulty)
+            ? { difficulty: r.difficulty }
+            : {}),
         }))
         .sort((a, b) => b.score - a.score)
         .slice(0, 5)
@@ -115,6 +123,7 @@ export function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveDa
     unlockedBoosts,
     unlockedSkins,
     equippedSkin,
+    difficulty,
   };
 }
 
@@ -140,7 +149,7 @@ export function exportSaveCode(save: SaveData): string {
   try {
     const json = JSON.stringify(save);
     const b64 = btoa(unescape(encodeURIComponent(json)));
-    return `SD5-${b64}`;
+    return `SD6-${b64}`;
   } catch {
     return '';
   }
@@ -149,7 +158,7 @@ export function exportSaveCode(save: SaveData): string {
 export function importSaveCode(code: string): SaveData | null {
   try {
     const clean = code.trim();
-    if (!clean.startsWith('SD5-')) return null;
+    if (!clean.startsWith('SD6-') && !clean.startsWith('SD5-')) return null;
     const json = decodeURIComponent(escape(atob(clean.slice(4))));
     const parsed = JSON.parse(json) as Partial<SaveData>;
     return normalizeSave(parsed);

@@ -9,9 +9,11 @@ import {
   setDiving,
   startLaunchAim,
   stepWorld,
+  togglePause,
 } from './physics.ts';
 import { BUTTON_RECTS, renderGame, renderLoading } from './renderer.ts';
 import { loadSave, persistSave } from './storage.ts';
+import type { DifficultyId } from './types.ts';
 import { shareRecord, ShopModal } from './ui.ts';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -99,6 +101,13 @@ function prepareLaunch(): void {
   startLaunchAim(state);
 }
 
+function setDifficulty(diff: DifficultyId): void {
+  state.save.difficulty = diff;
+  state.difficulty = diff;
+  persistSave(state.save);
+  audio.play('buy');
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   if (shop.open || loadedAssets < totalAssets) return;
   e.preventDefault();
@@ -107,6 +116,18 @@ canvas.addEventListener('pointerdown', (e) => {
   pointerStartY = pt.y;
 
   if (state.mode === 'title') {
+    if (hit(pt, BUTTON_RECTS.diffNormal)) {
+      setDifficulty('normal');
+      return;
+    }
+    if (hit(pt, BUTTON_RECTS.diffHard)) {
+      setDifficulty('hard');
+      return;
+    }
+    if (hit(pt, BUTTON_RECTS.diffHardcore)) {
+      setDifficulty('hardcore');
+      return;
+    }
     if (hit(pt, BUTTON_RECTS.shopTitle)) {
       shop.show(state.save, 'upgrades');
       return;
@@ -163,6 +184,26 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (state.paused) {
+    if (hit(pt, BUTTON_RECTS.pauseResume)) {
+      togglePause(state, false);
+      return;
+    }
+    if (hit(pt, BUTTON_RECTS.pauseRestart)) {
+      prepareLaunch();
+      return;
+    }
+    if (hit(pt, BUTTON_RECTS.pauseHome)) {
+      state = createInitialState('title', loadSave());
+      return;
+    }
+    return;
+  }
+
+  if (hit(pt, BUTTON_RECTS.pause)) {
+    togglePause(state, true);
+    return;
+  }
   if (hit(pt, BUTTON_RECTS.mute)) {
     audio.toggleMute();
     return;
@@ -183,7 +224,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (state.mode !== 'playing' || pointerStartY === null || divingByPointer) return;
+  if (state.mode !== 'playing' || state.paused || pointerStartY === null || divingByPointer) return;
   const pt = toLogical(e);
   if (pt.y - pointerStartY > 34) setDiving(state, true);
 });
@@ -198,6 +239,15 @@ canvas.addEventListener('pointercancel', stopDive);
 
 window.addEventListener('keydown', (e) => {
   if (shop.open || loadedAssets < totalAssets) return;
+  if (
+    (e.code === 'Escape' || e.code === 'KeyP') &&
+    (state.mode === 'playing' || state.mode === 'underwater')
+  ) {
+    e.preventDefault();
+    togglePause(state);
+    return;
+  }
+  if (state.paused) return;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') {
     setDiving(state, true);
     return;
@@ -254,7 +304,7 @@ function frame(now: number): void {
     if (loadedAssets < totalAssets) {
       renderLoading(ctx, loadedAssets, totalAssets, canvas.width, canvas.height);
     } else {
-      if (!shop.open) {
+      if (!shop.open && !state.paused) {
         stepWorld(state, dt, (sfx) => audio.play(sfx));
         if (state.mode === 'playing' || state.mode === 'underwater') {
           audio.updateMusicState(state.zoneId, state.rushTimer > 0);

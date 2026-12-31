@@ -36,7 +36,7 @@ export interface ColorDef {
 }
 
 export const UPGRADES: readonly UpgradeDef[] = [
-  { id: 'startDonuts', label: 'Rosquinhas Iniciais', desc: '+2 rosquinhas na largada', baseCost: 30, maxLevel: 5, icon: '🍩' },
+  { id: 'startDonuts', label: 'Rosquinhas Iniciais', desc: '+1 rosquinha na largada', baseCost: 30, maxLevel: 5, icon: '🍩' },
   { id: 'boostPower', label: 'Impulso Diagonal', desc: 'Salto mais alto e veloz', baseCost: 45, maxLevel: 5, icon: '⚡' },
   { id: 'rushDuration', label: 'Sugar Rush+', desc: '+1s de modo Arco-Íris', baseCost: 55, maxLevel: 5, icon: '🌈' },
   { id: 'magnet', label: 'Ímã Doce', desc: 'Puxa rosquinhas de longe', baseCost: 40, maxLevel: 5, icon: '🧲' },
@@ -46,13 +46,17 @@ export const UPGRADES: readonly UpgradeDef[] = [
 export const COMBO_OBJECTS: readonly ComboObjectDef[] = [
   { id: 'trampoline', label: 'Trampolim', desc: 'Quique diagonal clássico', cost: 0, icon: '🎪', assetKey: 'boost_trampoline' },
   { id: 'balloon', label: 'Balão Turbo', desc: 'Subida suave em arco', cost: 0, icon: '🎈', assetKey: 'boost_balloon' },
-  { id: 'golden_toilet', label: 'Privada Dourada', desc: 'Super jato estilo Sky Whale!', cost: 90, icon: '🚽', assetKey: 'boost_toilet' },
-  { id: 'flying_moto', label: 'Moto Voadora', desc: 'Acelera horizontal + subida', cost: 130, icon: '🏍️', assetKey: 'boost_moto' },
-  { id: 'rocket', label: 'Foguete Espacial', desc: 'Arremessa direto às nuvens!', cost: 180, icon: '🚀', assetKey: 'boost_rocket' },
+  { id: 'pizza', label: 'Pizza Voadora', desc: 'Fatia turbinada de queijo!', cost: 0, icon: '🍕', assetKey: 'boost_pizza' },
+  { id: 'money', label: 'Money Bag', desc: 'Chuva de moedas no ar!', cost: 0, icon: '💰', assetKey: 'boost_money' },
+  { id: 'monkey', label: 'Macaco Turbo', desc: 'Salto acrobático maluco!', cost: 65, icon: '🐒', assetKey: 'boost_monkey' },
+  { id: 'lips', label: 'Beijo Explosivo', desc: 'Impulso cheio de charme!', cost: 80, icon: '💋', assetKey: 'boost_lips' },
+  { id: 'golden_toilet', label: 'Privada Dourada', desc: 'Super jato estilo Sky Whale!', cost: 100, icon: '🚽', assetKey: 'boost_toilet' },
+  { id: 'flying_moto', label: 'Moto Voadora', desc: 'Acelera horizontal + subida', cost: 135, icon: '🏍️', assetKey: 'boost_moto' },
+  { id: 'rocket', label: 'Foguete Espacial', desc: 'Arremessa direto às nuvens!', cost: 185, icon: '🚀', assetKey: 'boost_rocket' },
 ];
 
 export const SKINS: readonly SkinDef[] = [
-  { id: 'classic', label: 'Clássico', desc: 'Tênis estilo Sky Whale', cost: 0, assetKey: 'skin_classic', cardBg: 'linear-gradient(180deg,#bae6fd,#38bdf8)' },
+  { id: 'classic', label: 'Narval Roxo', desc: 'Original do Sky Whale!', cost: 0, assetKey: 'skin_classic', cardBg: 'linear-gradient(180deg,#d8b4fe,#9333ea)' },
   { id: 'halloween', label: 'Halloween', desc: 'Bruxo + capa + abóbora', cost: 90, assetKey: 'skin_halloween', cardBg: 'linear-gradient(180deg,#d8b4fe,#6b21a8)' },
   { id: 'natal', label: 'Natal', desc: 'Gorro + cachecol + luzinhas', cost: 110, assetKey: 'skin_natal', cardBg: 'linear-gradient(180deg,#fca5a5,#dc2626)' },
   { id: 'astronaut', label: 'Astronauta', desc: 'Capacete + jetpack real', cost: 150, assetKey: 'skin_astronaut', cardBg: 'linear-gradient(180deg,#c7d2fe,#312e81)' },

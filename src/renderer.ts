@@ -6,11 +6,12 @@ import type {
   AssetMap,
   BoostKind,
   CameraState,
+  DifficultyId,
   GameState,
   HazardKind,
   SkinId,
 } from './types.ts';
-import { getZoneForY, MAX_GAUGE_Y } from './zones.ts';
+import { DIFFICULTY_CONFIG, getZoneForY, MAX_GAUGE_Y } from './zones.ts';
 
 const RAINBOW = ['#ff3b6b', '#ff9f1c', '#ffe66d', '#2ec4b6', '#3a86ff', '#a855f7'];
 const OUT = '#261c47';
@@ -20,12 +21,19 @@ export const BUTTON_RECTS = {
   shopTitle: { x: LOGICAL_W / 2 - 246, y: 288, w: 132, h: 50 },
   recordsTitle: { x: LOGICAL_W / 2 + 114, y: 288, w: 132, h: 50 },
   cookieTitle: { x: LOGICAL_W - 76, y: 284, w: 54, h: 54 },
+  diffNormal: { x: LOGICAL_W / 2 - 148, y: 238, w: 94, h: 30 },
+  diffHard: { x: LOGICAL_W / 2 - 47, y: 238, w: 94, h: 30 },
+  diffHardcore: { x: LOGICAL_W / 2 + 54, y: 238, w: 98, h: 30 },
   retry: { x: LOGICAL_W / 2 - 224, y: 284, w: 170, h: 50 },
   shopOver: { x: LOGICAL_W / 2 - 42, y: 284, w: 112, h: 50 },
   recordsOver: { x: LOGICAL_W / 2 + 80, y: 284, w: 74, h: 50 },
   shareOver: { x: LOGICAL_W / 2 + 164, y: 284, w: 60, h: 50 },
-  mute: { x: LOGICAL_W - 86, y: 12, w: 34, h: 34 },
-  music: { x: LOGICAL_W - 126, y: 12, w: 34, h: 34 },
+  pause: { x: 14, y: 12, w: 36, h: 36 },
+  pauseResume: { x: LOGICAL_W / 2 - 110, y: 144, w: 220, h: 42 },
+  pauseRestart: { x: LOGICAL_W / 2 - 110, y: 196, w: 220, h: 42 },
+  pauseHome: { x: LOGICAL_W / 2 - 110, y: 248, w: 220, h: 42 },
+  mute: { x: LOGICAL_W - 304, y: 13, w: 34, h: 34 },
+  music: { x: LOGICAL_W - 344, y: 13, w: 34, h: 34 },
   dive: { x: LOGICAL_W - 98, y: LOGICAL_H - 68, w: 52, h: 52 },
 };
 
@@ -48,6 +56,7 @@ const HAZARD_ASSET: Record<HazardKind, AssetKey> = {
   ufo: 'hz_ufo',
   asteroid: 'hz_asteroid',
   jellyfish: 'hz_jellyfish',
+  plant: 'hz_plant',
 };
 
 const BOOST_ASSET: Record<BoostKind, AssetKey> = {
@@ -56,6 +65,10 @@ const BOOST_ASSET: Record<BoostKind, AssetKey> = {
   golden_toilet: 'boost_toilet',
   rocket: 'boost_rocket',
   flying_moto: 'boost_moto',
+  pizza: 'boost_pizza',
+  monkey: 'boost_monkey',
+  money: 'boost_money',
+  lips: 'boost_lips',
 };
 
 const CLOUD_KEYS: readonly AssetKey[] = ['cloud_1', 'cloud_2', 'cloud_3'];
@@ -72,12 +85,14 @@ function lerpRgb(c1: [number, number, number], c2: [number, number, number], t: 
 
 function sampleSkyPalette(camY: number): { top: string; mid: string; bot: string } {
   const stops: Array<[number, [number, number, number], [number, number, number], [number, number, number]]> = [
-    [-220, [2, 118, 178], [4, 78, 128], [6, 36, 68]],         // Underwater
-    [0, [56, 189, 248], [135, 222, 255], [254, 240, 215]],    // Sunny Ocean/City
-    [1300, [14, 165, 233], [96, 205, 255], [224, 242, 254]],  // Bright Sky
-    [3200, [26, 27, 82], [68, 56, 152], [96, 165, 250]],      // Stratosphere Twilight
-    [5600, [14, 8, 46], [42, 18, 92], [76, 29, 149]],         // Outer Space
-    [8800, [20, 6, 48], [88, 28, 135], [190, 24, 93]],        // Candy Galaxy
+    [-220, [2, 118, 178], [4, 78, 128], [6, 36, 68]],          // Underwater
+    [0, [56, 189, 248], [135, 222, 255], [254, 240, 215]],     // Sunny Ocean/City
+    [1000, [31, 200, 235], [76, 217, 245], [186, 242, 255]],   // Bright Cyan Sky
+    [2600, [216, 70, 239], [232, 121, 249], [244, 114, 182]],  // Mundo Doce
+    [3800, [192, 38, 211], [236, 72, 153], [249, 168, 212]],   // Deep Mundo Doce
+    [4800, [26, 27, 82], [68, 56, 152], [96, 165, 250]],       // Stratosphere Twilight
+    [6600, [14, 8, 46], [42, 18, 92], [76, 29, 149]],          // Outer Space
+    [8800, [20, 6, 48], [88, 28, 135], [190, 24, 93]],         // Candy Galaxy
   ];
   if (camY <= stops[0][0]) {
     const [, t, m, b] = stops[0];
@@ -206,6 +221,94 @@ function drawDonutPlanet(
   ctx.restore();
 }
 
+function drawCandySilhouettes(
+  ctx: CanvasRenderingContext2D,
+  camX: number,
+  camY: number,
+  time: number,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#fdf4ff';
+  ctx.strokeStyle = '#f0abfc';
+  const spanX = LOGICAL_W + 260;
+  const spanY = LOGICAL_H + 220;
+
+  for (let i = 0; i < 10; i += 1) {
+    const basePx = ((i * 157 + (i % 3) * 41 - camX * (0.06 + (i % 3) * 0.025)) % spanX + spanX) % spanX - 130;
+    const basePy = ((i * 119 + camY * (0.05 + (i % 2) * 0.03) + Math.sin(time * 0.8 + i) * 10) % spanY + spanY) % spanY - 110;
+    const kind = i % 4;
+    const s = 0.78 + (i % 3) * 0.16;
+    ctx.save();
+    ctx.translate(basePx, basePy);
+    ctx.rotate(Math.sin(time * 0.55 + i * 1.7) * 0.18 + (i % 2 === 0 ? -0.14 : 0.14));
+    ctx.scale(s, s);
+
+    if (kind === 0) {
+      // Spiral lollipop
+      ctx.fillRect(-3.5, 16, 7, 40);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let t = 0; t <= Math.PI * 4.5; t += 0.25) {
+        const rr = t * 1.25;
+        const sx = Math.cos(t) * rr;
+        const sy = Math.sin(t) * rr;
+        if (t === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    } else if (kind === 1) {
+      // Waffle grid
+      roundRect(ctx, -20, -20, 40, 40, 9);
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(192,38,211,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(-10, -18); ctx.lineTo(-10, 18);
+      ctx.moveTo(0, -18); ctx.lineTo(0, 18);
+      ctx.moveTo(10, -18); ctx.lineTo(10, 18);
+      ctx.moveTo(-18, -10); ctx.lineTo(18, -10);
+      ctx.moveTo(-18, 0); ctx.lineTo(18, 0);
+      ctx.moveTo(-18, 10); ctx.lineTo(18, 10);
+      ctx.stroke();
+    } else if (kind === 2) {
+      // Popsicle
+      ctx.fillRect(-4, 18, 8, 22);
+      ctx.beginPath();
+      ctx.arc(0, -8, 16, Math.PI, 0);
+      ctx.lineTo(16, 18);
+      ctx.lineTo(-16, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(192,38,211,0.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-6, -4); ctx.lineTo(-6, 13);
+      ctx.moveTo(6, -4); ctx.lineTo(6, 13);
+      ctx.stroke();
+    } else {
+      // Ice cream cone
+      ctx.beginPath();
+      ctx.moveTo(-14, 2);
+      ctx.lineTo(14, 2);
+      ctx.lineTo(0, 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -4, 16, 0, Math.PI * 2);
+      ctx.arc(-8, 1, 9, 0, Math.PI * 2);
+      ctx.arc(8, 1, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawSeamlessBiomes(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -256,7 +359,7 @@ function drawSeamlessBiomes(
 
   // 3) Seamless Rainbow Arch in Sky (visible between 150..2400)
   const rainbowAlpha =
-    Math.max(0, Math.min(1, (camY + 60) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 2100) / 900)));
+    Math.max(0, Math.min(1, (camY + 60) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 1900) / 700)));
   if (rainbowAlpha > 0.03) {
     ctx.save();
     ctx.globalAlpha = rainbowAlpha * 0.34;
@@ -272,18 +375,51 @@ function drawSeamlessBiomes(
     ctx.restore();
   }
 
+  // 3b) Cyan Sky soft horizontal wave ribbons (camY 200..2500)
+  const cyanWaveAlpha =
+    Math.max(0, Math.min(1, (camY - 200) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 2100) / 400)));
+  if (cyanWaveAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = cyanWaveAlpha;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    for (let i = 0; i < 3; i += 1) {
+      const baseY = 92 + i * 108 + (((camY * (0.04 + i * 0.015)) % 90) - 45);
+      const thick = 26 + i * 8;
+      ctx.beginPath();
+      for (let x = 0; x <= LOGICAL_W + 30; x += 30) {
+        const y = baseY + Math.sin((x + camX * (0.1 + i * 0.03)) * 0.012 + state.time * (0.8 + i * 0.15) + i * 2) * 14;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let x = LOGICAL_W + 30; x >= 0; x -= 30) {
+        const y = baseY + thick + Math.sin((x + camX * (0.1 + i * 0.03)) * 0.011 + state.time * (0.7 + i * 0.15) + i * 2 + 1.1) * 11;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3c) Mundo Doce translucent parallax silhouettes (camY 2000..4300, alpha 0.22)
+  const candyAlpha =
+    Math.max(0, Math.min(1, (camY - 2000) / 420)) * (1 - Math.max(0, Math.min(1, (camY - 3880) / 420)));
+  if (candyAlpha > 0.02) {
+    drawCandySilhouettes(ctx, camX, camY, state.time, candyAlpha * 0.22);
+  }
+
   // 4) Soft far-parallax Sky Whale clouds floating transparently (no square tiles!)
-  const farCloudAlpha = Math.max(0, Math.min(0.42, 1 - (camY - 2400) / 1500));
-  if (farCloudAlpha > 0.04 && camY > -80) {
+  const farCloudAlpha = Math.max(0, Math.min(0.15, (1 - (camY - 2400) / 1500) * 0.15));
+  if (farCloudAlpha > 0.015 && camY > -80) {
     ctx.save();
     ctx.globalAlpha = farCloudAlpha;
     for (let i = 0; i < 5; i += 1) {
       const ck = assets[CLOUD_KEYS[i % 3]];
-      const span = LOGICAL_W + 300;
-      const px = (((i * 235 - camX * (0.09 + (i % 2) * 0.05)) % span) + span) % span - 150;
-      const py = (((i * 92 + camY * (0.06 + (i % 2) * 0.04)) % (LOGICAL_H + 140)) + (LOGICAL_H + 140)) % (LOGICAL_H + 140) - 70;
+      const span = LOGICAL_W + 220;
+      const px = (((i * 215 - camX * (0.09 + (i % 2) * 0.05)) % span) + span) % span - 110;
+      const py = (((i * 92 + camY * (0.06 + (i % 2) * 0.04)) % (LOGICAL_H + 120)) + (LOGICAL_H + 120)) % (LOGICAL_H + 120) - 60;
       if (ck && ck.complete && ck.naturalWidth > 0) {
-        const w = 128 + (i % 3) * 34;
+        const w = 52 + (i % 3) * 13;
         const h = (ck.naturalHeight / ck.naturalWidth) * w;
         ctx.drawImage(ck, px, py, w, h);
       }
@@ -334,9 +470,9 @@ function drawSeamlessBiomes(
     ctx.restore();
   }
 
-  // 6) Stratosphere: Curved Cyan Earth Horizon + Aurora Borealis (2400..5600)
+  // 6) Stratosphere: Curved Cyan Earth Horizon + Aurora Borealis (3800..6600)
   const auroraAlpha =
-    Math.max(0, Math.min(1, (camY - 2200) / 1000)) * (1 - Math.max(0, Math.min(1, (camY - 5600) / 1200)));
+    Math.max(0, Math.min(1, (camY - 3800) / 800)) * (1 - Math.max(0, Math.min(1, (camY - 5800) / 1000)));
   if (auroraAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = auroraAlpha;
@@ -357,7 +493,7 @@ function drawSeamlessBiomes(
     ctx.fill();
 
     // Glowing curved Earth atmospheric limb
-    const limbDrop = Math.max(0, (camY - 2800) * 0.08);
+    const limbDrop = Math.max(0, (camY - 4000) * 0.08);
     ctx.strokeStyle = 'rgba(125,211,252,0.85)';
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -367,8 +503,8 @@ function drawSeamlessBiomes(
   }
 
   // 7) Space & Candy Galaxy: Stars + Shooting Stars + Ringed Donut-Planets!
-  if (camY > 2300) {
-    const starAlpha = Math.max(0, Math.min(1, (camY - 2300) / 1800));
+  if (camY > 3800) {
+    const starAlpha = Math.max(0, Math.min(1, (camY - 3800) / 1400));
     ctx.save();
     for (let i = 0; i < 64; i += 1) {
       const sx = (((i * 197 - camX * (0.06 + (i % 3) * 0.04)) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
@@ -635,8 +771,9 @@ function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameSta
 
   const fg = ctx.createLinearGradient(0, gy + gh, 0, gy);
   fg.addColorStop(0, '#0ea5e9');
-  fg.addColorStop(0.28, '#38bdf8');
-  fg.addColorStop(0.54, '#a855f7');
+  fg.addColorStop(0.22, '#22d3ee');
+  fg.addColorStop(0.38, '#e879f9');
+  fg.addColorStop(0.6, '#a855f7');
   fg.addColorStop(0.84, '#f472b6');
   fg.addColorStop(1, '#fde047');
   const ratio = Math.max(0, Math.min(1, state.dolphin.y / MAX_GAUGE_Y));
@@ -648,8 +785,9 @@ function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameSta
   const milestones: Array<[number, string]> = [
     [0, '🌊'],
     [1100, '☁️'],
-    [2900, '🌌'],
-    [5200, '🪐'],
+    [2300, '🍭'],
+    [3900, '🌌'],
+    [5800, '🪐'],
     [8200, '✨'],
   ];
   ctx.font = '12px system-ui, sans-serif';
@@ -736,13 +874,20 @@ export function renderGame(
   drawSeamlessBiomes(ctx, state, assets, cam);
   const z = cam.zoom;
 
-  // Clouds (3 real Sky Whale pastel variations!)
+  // Clouds (3 real Sky Whale pastel variations + fragile cloud!)
   for (const c of state.clouds) {
+    if (c.broken) continue;
     const sp = worldToScreen(c.x, c.y, cam);
     if (sp.x < -160 || sp.x > LOGICAL_W + 160 || sp.y < -120 || sp.y > LOGICAL_H + 120) continue;
-    const cImg = assets[CLOUD_KEYS[c.variant % 3]];
+    const cImg = c.fragile
+      ? assets.cloud_fragile || assets[CLOUD_KEYS[c.variant % 3]]
+      : assets[CLOUD_KEYS[c.variant % 3]];
     ctx.save();
     ctx.translate(sp.x, sp.y);
+    if (c.fragile) {
+      const shimmer = 0.8 + Math.sin(state.time * 7 + c.phase) * 0.14;
+      ctx.globalAlpha = shimmer;
+    }
     ctx.scale((1 + c.squish * 0.16) * z, (1 - c.squish * 0.22) * z);
     if (cImg && cImg.complete && cImg.naturalWidth > 0) {
       const h = (cImg.naturalHeight / cImg.naturalWidth) * c.w;
@@ -787,7 +932,7 @@ export function renderGame(
     ctx.restore();
   }
 
-  // World-exclusive Hazards & Animals (9 illustrated sprites!)
+  // World-exclusive Hazards & Animals (10 illustrated sprites!)
   for (const hz of state.hazards) {
     if (hz.hit) continue;
     const sp = worldToScreen(hz.x, hz.y, cam);
@@ -796,7 +941,28 @@ export function renderGame(
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.scale(z, z);
-    if (hz.kind === 'tnt' || hz.kind === 'mine') {
+    if (hz.kind === 'thunder') {
+      const active = Math.sin(state.time * 3.2 + hz.phase) > -0.25;
+      if (active) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const auraR = hz.w * 0.72;
+        const ag = ctx.createRadialGradient(0, 0, auraR * 0.18, 0, 0, auraR);
+        ag.addColorStop(0, 'rgba(254,240,138,0.85)');
+        ag.addColorStop(0.55, 'rgba(250,204,21,0.42)');
+        ag.addColorStop(1, 'rgba(250,204,21,0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = 0.52;
+      }
+    } else if (hz.kind === 'plant') {
+      const chomp = 1 + Math.sin(state.time * 6.5 + hz.phase) * 0.11;
+      ctx.scale(2 - chomp, chomp);
+    } else if (hz.kind === 'tnt' || hz.kind === 'mine') {
       ctx.rotate(Math.sin(state.time * 3.5 + hz.phase) * 0.14);
     } else if (hz.kind === 'asteroid') {
       ctx.rotate(state.time * 1.4 + hz.phase);
@@ -820,19 +986,19 @@ export function renderGame(
     if (it.kind === 'rainbow' || it.kind === 'pile') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 38);
+      const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 30);
       glow.addColorStop(0, it.kind === 'rainbow' ? 'rgba(255,230,109,0.88)' : 'rgba(253,224,71,0.72)');
       glow.addColorStop(0.55, 'rgba(244,114,182,0.4)');
       glow.addColorStop(1, 'rgba(56,189,248,0)');
       ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     ctx.rotate(Math.sin(state.time * 2.8 + it.phase) * 0.13);
     const key: AssetKey =
       it.kind === 'rainbow' ? 'donut_rainbow' : it.kind === 'pile' ? 'donut_pile' : it.kind === 'gold' ? 'donut_gold' : 'donut_pink';
     const im = assets[key];
-    const sz = it.kind === 'pile' ? 58 : it.kind === 'rainbow' ? 46 : 36;
+    const sz = it.kind === 'pile' ? 44 : it.kind === 'rainbow' ? 34 : it.kind === 'gold' ? 26 : 24;
     if (im && im.complete && im.naturalWidth > 0) {
       const h = (im.naturalHeight / im.naturalWidth) * sz;
       ctx.drawImage(im, -sz / 2, -h / 2, sz, h);
@@ -847,13 +1013,13 @@ export function renderGame(
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (state.rushTimer > 0) {
+    if (state.rushTimer > 0 || state.comboCount >= 2) {
       RAINBOW.forEach((col, idx) => {
         ctx.strokeStyle = col;
-        ctx.lineWidth = 6 * z;
-        ctx.globalAlpha = 0.82;
+        ctx.lineWidth = (state.rushTimer > 0 ? 5.2 : 4.2) * z;
+        ctx.globalAlpha = state.rushTimer > 0 ? 0.85 : 0.72;
         ctx.beginPath();
-        const off = (idx - 2.5) * 4.5 * z;
+        const off = (idx - 2.5) * 3.6 * z;
         d.trail.forEach((pt, i) => {
           const sp = worldToScreen(pt.x, pt.y, cam);
           if (i === 0) ctx.moveTo(sp.x, sp.y + off);
@@ -866,38 +1032,56 @@ export function renderGame(
         const sp = worldToScreen(d.trail[i].x, d.trail[i].y, cam);
         const r = 1 - i / d.trail.length;
         ctx.fillStyle = `rgba(255,255,255,${(r * 0.48).toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(sp.x, sp.y, r * 8.5 * z, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, r * 7.5 * z, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
   }
 
-  // Full-Art Illustrated Skin Dolphin (zero code-drawn overlays!)
+  // Full-Art Illustrated Skin Dolphin / Narval Roxo (compact crisp horizontal dw = 72)
   const dsp = worldToScreen(d.x, d.y, cam);
   ctx.save();
   ctx.translate(dsp.x, dsp.y);
   if (state.rushTimer > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, 62 * z);
+    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 52 * z);
     aura.addColorStop(0, 'rgba(255,230,109,0.55)');
     aura.addColorStop(0.55, 'rgba(236,72,153,0.32)');
     aura.addColorStop(1, 'rgba(56,189,248,0)');
-    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 62 * z, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 52 * z, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   if (state.ufoGlowTimer > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(74,222,128,0.35)';
-    ctx.beginPath(); ctx.arc(0, 0, 48 * z, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 42 * z, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   ctx.rotate(d.angle);
   ctx.scale((2 - d.squash) * z, d.squash * z);
   const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
-  const dw = 86;
-  const dh = skinImg && skinImg.naturalWidth > 0 ? (skinImg.naturalHeight / skinImg.naturalWidth) * dw : 96;
+  const dw = 72;
+  const dh = skinImg && skinImg.naturalWidth > 0 ? (skinImg.naturalHeight / skinImg.naturalWidth) * dw : 72;
+  // Subtle spinning propeller ellipse shimmer above back when moving
+  if (Math.hypot(d.vx, d.vy) > 60) {
+    ctx.save();
+    const spinRx = 5 + Math.abs(Math.sin(state.time * 30)) * 11;
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = '#e0f2fe';
+    ctx.strokeStyle = 'rgba(56,189,248,0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-4, -dh * 0.42, spinRx, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-4, -dh * 0.42, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   const colorDef = DOLPHIN_COLORS.find((c) => c.id === state.save.dolphinColor);
   if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
     if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx && state.save.equippedSkin === 'classic') {
@@ -912,7 +1096,7 @@ export function renderGame(
   if (state.zapTimer > 0 && Math.floor(state.time * 24) % 2 === 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(253,224,71,0.52)';
-    ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
@@ -970,12 +1154,44 @@ export function renderGame(
     drawEdgeRadar(ctx, state, cam);
     drawVerticalAltitudeGauge(ctx, state);
     drawHud(ctx, state, assets, muted, musicMuted);
+    if (state.paused) {
+      drawPauseOverlay(ctx);
+    }
   } else if (state.mode === 'title') {
     drawTitleOverlay(ctx, state, assets);
   } else {
     drawGameOverOverlay(ctx, state);
   }
 
+  ctx.restore();
+}
+
+function drawSpinningStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  angle: number,
+  color: string,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -989,55 +1205,73 @@ function drawHud(
   const zone = getZoneForY(state.dolphin.y);
   ctx.save();
 
-  // Cream candy pill: Donut fuel
-  ctx.fillStyle = '#fff7e6';
+  // Top-left: Chunky white '||' Pause button
+  drawCandyButton(ctx, BUTTON_RECTS.pause, '||', '#ffffff', '#e2e8f0', '#94a3b8', OUT, 15);
+
+  // Top-left: Compact purple/cream pill showing altitude + mini zone chip
+  const pillGrad = ctx.createLinearGradient(58, 12, 58, 48);
+  pillGrad.addColorStop(0, '#fff7e6');
+  pillGrad.addColorStop(1, '#f3e8ff');
+  ctx.fillStyle = pillGrad;
   ctx.strokeStyle = OUT;
   ctx.lineWidth = 3;
-  roundRect(ctx, 16, 12, 88, 36, 18);
+  roundRect(ctx, 58, 12, 198, 36, 18);
   ctx.fill(); ctx.stroke();
-  if (assets.donut_pink && assets.donut_pink.complete) {
-    ctx.drawImage(assets.donut_pink, 23, 17, 28, 25);
-  }
-  ctx.font = `700 18px ${FONT_DISPLAY}`;
-  ctx.fillStyle = state.donuts <= 2 ? '#dc2626' : OUT;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(state.donuts), 58, 30.5);
-
-  // Cream candy pill: Altitude + Zone
-  ctx.fillStyle = '#fff7e6';
-  roundRect(ctx, LOGICAL_W / 2 - 108, 10, 216, 40, 20);
-  ctx.fill(); ctx.stroke();
-  ctx.font = `700 16px ${FONT_DISPLAY}`;
-  ctx.fillStyle = OUT;
+  ctx.font = `700 15px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#4c1d95';
   ctx.textAlign = 'center';
-  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, LOGICAL_W / 2 - 38, 30.5);
-  // Zone chip
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, 98, 30.5);
+
   ctx.fillStyle = zone.badgeColor;
-  roundRect(ctx, LOGICAL_W / 2 + 4, 17, 94, 26, 13);
+  roundRect(ctx, 138, 17, 110, 26, 13);
   ctx.fill();
   ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-  ctx.font = `700 12px ${FONT_DISPLAY}`;
+  ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = 3; ctx.strokeText(zone.label, LOGICAL_W / 2 + 51, 30.5);
-  ctx.fillText(zone.label, LOGICAL_W / 2 + 51, 30.5);
+  ctx.lineWidth = 3; ctx.strokeText(zone.label, 193, 30.5);
+  ctx.fillText(zone.label, 193, 30.5);
 
-  // Cream candy pill: Coins & Score
-  ctx.fillStyle = '#fff7e6';
-  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
-  roundRect(ctx, LOGICAL_W - 270, 12, 138, 36, 18);
-  ctx.fill(); ctx.stroke();
-  ctx.font = `700 14px ${FONT_DISPLAY}`;
-  ctx.fillStyle = '#d97706';
-  ctx.textAlign = 'left';
-  ctx.fillText(`🪙${state.runCoins}`, LOGICAL_W - 256, 30.5);
-  ctx.fillStyle = OUT;
-  ctx.textAlign = 'right';
-  ctx.fillText(String(Math.floor(state.score)), LOGICAL_W - 144, 30.5);
-
-  // Music & Mute chunky buttons
+  // Top-right: Music & Mute buttons neatly tucked left of coins/score pill
   drawCandyButton(ctx, BUTTON_RECTS.music, '🎵', musicMuted ? '#94a3b8' : '#7dd3fc', musicMuted ? '#64748b' : '#0284c7', musicMuted ? '#475569' : '#0369a1', '#ffffff', 14);
   drawCandyButton(ctx, BUTTON_RECTS.mute, muted ? '🔇' : '🔊', muted ? '#fca5a5' : '#fde68a', muted ? '#ef4444' : '#f59e0b', muted ? '#b91c1c' : '#b45309', '#ffffff', 14);
+
+  // Top-right: Compact Coins & Score pill
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  roundRect(ctx, LOGICAL_W - 262, 12, 136, 36, 18);
+  ctx.fill(); ctx.stroke();
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#d97706';
+  ctx.textAlign = 'left';
+  ctx.fillText(`🪙${state.runCoins}`, LOGICAL_W - 250, 30.5);
+  ctx.fillStyle = OUT;
+  ctx.textAlign = 'right';
+  ctx.fillText(String(Math.floor(state.score)), LOGICAL_W - 138, 30.5);
+
+  // Far top-right: Prominent Donut counter pill ('x4', pulses red when donuts <= 1)
+  const lowDonuts = state.donuts <= 1;
+  const donutPulse = lowDonuts ? 1 + Math.sin(state.time * 10) * 0.08 : 1;
+  ctx.save();
+  ctx.translate(LOGICAL_W - 66, 30);
+  ctx.scale(donutPulse, donutPulse);
+  ctx.fillStyle = lowDonuts ? '#fee2e2' : '#fff7e6';
+  ctx.strokeStyle = lowDonuts ? '#dc2626' : OUT;
+  ctx.lineWidth = 3.2;
+  roundRect(ctx, -52, -20, 104, 40, 20);
+  ctx.fill(); ctx.stroke();
+  if (assets.donut_pink && assets.donut_pink.complete && assets.donut_pink.naturalWidth > 0) {
+    ctx.drawImage(assets.donut_pink, -43, -15, 31, 29);
+  }
+  ctx.font = `700 20px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText(`x${state.donuts}`, -6, 1);
+  ctx.fillStyle = lowDonuts ? '#dc2626' : OUT;
+  ctx.fillText(`x${state.donuts}`, -6, 1);
+  ctx.restore();
 
   // Sugar Rush bar
   if (state.rushTimer > 0) {
@@ -1067,6 +1301,54 @@ function drawHud(
     25,
     LOGICAL_H - 24.5,
   );
+
+  // Bottom Combo Word Strip (bouncy tilted yellow/gold cartoon words + spinning stars)
+  if (state.comboWords.length > 0 && state.comboTimer > 0) {
+    const words = state.comboWords.slice(-5);
+    const stripY = LOGICAL_H - 30;
+    const centerX = 492;
+    ctx.save();
+    ctx.font = `700 15px ${FONT_DISPLAY}`;
+    const widths = words.map((w) => ctx.measureText(w).width);
+    const gap = 18;
+    const totalW = widths.reduce((a, b) => a + b, 0) + gap * (words.length - 1);
+    const maxW = 440;
+    const fitScale = totalW > maxW ? maxW / totalW : 1;
+
+    ctx.translate(centerX, stripY);
+    ctx.scale(fitScale, fitScale);
+
+    drawSpinningStar(ctx, -totalW / 2 - 18, 0, 8.5, state.time * 4.2, '#fde047');
+    drawSpinningStar(ctx, totalW / 2 + 18, 0, 8.5, -state.time * 4.2, '#f472b6');
+
+    let curX = -totalW / 2;
+    words.forEach((word, i) => {
+      const ww = widths[i];
+      const wx = curX + ww / 2;
+      const bounce = Math.sin(state.time * 9 + i * 1.1) * 3.5;
+      const tilt = (i % 2 === 0 ? -0.09 : 0.09) + Math.sin(state.time * 6 + i) * 0.03;
+      ctx.save();
+      ctx.translate(wx, bounce);
+      ctx.rotate(tilt);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = OUT;
+      ctx.strokeText(word, 0, 0);
+      const wg = ctx.createLinearGradient(0, -10, 0, 10);
+      wg.addColorStop(0, '#fef08a');
+      wg.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = wg;
+      ctx.fillText(word, 0, 0);
+      ctx.restore();
+
+      if (i < words.length - 1) {
+        drawSpinningStar(ctx, curX + ww + gap / 2, -1, 5.2, state.time * 5 + i, '#ffffff');
+      }
+      curX += ww + gap;
+    });
+    ctx.restore();
+  }
 
   // Chunky Fast Dive button bottom-right
   drawCandyButton(
@@ -1101,40 +1383,108 @@ function drawHud(
   ctx.restore();
 }
 
+function drawPauseOverlay(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(15,23,42,0.56)';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Candy cream card with sky-blue bevel frame
+  ctx.fillStyle = '#38bdf8';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 4;
+  roundRect(ctx, LOGICAL_W / 2 - 150, 78, 300, 234, 26);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#fff7e6';
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, LOGICAL_W / 2 - 140, 88, 280, 214, 20);
+  ctx.fill(); ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 26px ${FONT_DISPLAY}`;
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = OUT;
+  ctx.strokeText('PAUSADO', LOGICAL_W / 2, 118);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('PAUSADO', LOGICAL_W / 2, 118);
+
+  drawCandyButton(ctx, BUTTON_RECTS.pauseResume, 'Continuar', '#4ade80', '#16a34a', '#166534', '#ffffff', 17);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseRestart, 'Reiniciar', '#fde047', '#f59e0b', '#b45309', OUT, 17);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseHome, 'Início', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 17);
+  ctx.restore();
+}
+
+function drawDifficultyPill(
+  ctx: CanvasRenderingContext2D,
+  rect: { x: number; y: number; w: number; h: number },
+  id: DifficultyId,
+  active: boolean,
+): void {
+  const cfg = DIFFICULTY_CONFIG[id];
+  const color = cfg.color;
+  const shadowMap: Record<DifficultyId, string> = {
+    normal: '#0369a1',
+    hard: '#c2410c',
+    hardcore: '#991b1b',
+  };
+  ctx.save();
+  if (!active) {
+    ctx.globalAlpha = 0.78;
+  }
+  drawCandyButton(
+    ctx,
+    rect,
+    cfg.label,
+    active ? color : '#fff7e6',
+    active ? color : '#e2e8f0',
+    active ? shadowMap[id] : '#94a3b8',
+    active ? '#ffffff' : OUT,
+    13,
+    active ? 1.04 : 1,
+  );
+  ctx.restore();
+}
+
 function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, assets: AssetMap): void {
   ctx.save();
 
-  // Bubbly 3D Logo floating near top
+  // Bubbly 3D Logo floating near top (lw=256 at y=10)
   const logo = assets.logo_title;
-  const floatY = Math.sin(state.time * 2.2) * 5;
+  const floatY = Math.sin(state.time * 2.2) * 4;
   if (logo && logo.complete && logo.naturalWidth > 0) {
-    const lw = 288;
+    const lw = 256;
     const lh = (logo.naturalHeight / logo.naturalWidth) * lw;
-    ctx.drawImage(logo, LOGICAL_W / 2 - lw / 2, 16 + floatY, lw, lh);
+    ctx.drawImage(logo, LOGICAL_W / 2 - lw / 2, 10 + floatY, lw, lh);
   } else {
-    ctx.font = `700 50px ${FONT_DISPLAY}`;
+    ctx.font = `700 46px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 9; ctx.strokeStyle = OUT;
-    ctx.strokeText('SKY DOLPHIN', LOGICAL_W / 2, 92 + floatY);
+    ctx.lineWidth = 8; ctx.strokeStyle = OUT;
+    ctx.strokeText('SKY DOLPHIN', LOGICAL_W / 2, 76 + floatY);
     ctx.fillStyle = '#fde047';
-    ctx.fillText('SKY DOLPHIN', LOGICAL_W / 2, 92 + floatY);
+    ctx.fillText('SKY DOLPHIN', LOGICAL_W / 2, 76 + floatY);
   }
 
-  // Hero mascot card preview inside golden ring center
-  const ringY = 208 + Math.sin(state.time * 2.8) * 6;
+  // Hero mascot preview inside golden ring (ringY=178, clear of difficulty pills at y=238!)
+  const ringY = 178 + Math.sin(state.time * 2.8) * 5;
   ctx.save();
   ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.ellipse(LOGICAL_W / 2, ringY, 64, 48, -0.15, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.ellipse(LOGICAL_W / 2, ringY, 54, 38, -0.15, 0, Math.PI * 2); ctx.stroke();
   const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
   if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
-    const h = 112;
+    const h = 84;
     const w = (skinImg.naturalWidth / skinImg.naturalHeight) * h;
-    ctx.drawImage(skinImg, LOGICAL_W / 2 - w / 2, ringY - h / 2 - 4, w, h);
+    ctx.drawImage(skinImg, LOGICAL_W / 2 - w / 2, ringY - h / 2 - 2, w, h);
   }
   ctx.restore();
 
-  // Chunky beveled arcade buttons matching UI design board!
+  // Difficulty pills row (y=238, h=30)
+  drawDifficultyPill(ctx, BUTTON_RECTS.diffNormal, 'normal', state.difficulty === 'normal');
+  drawDifficultyPill(ctx, BUTTON_RECTS.diffHard, 'hard', state.difficulty === 'hard');
+  drawDifficultyPill(ctx, BUTTON_RECTS.diffHardcore, 'hardcore', state.difficulty === 'hardcore');
+
+  // Chunky beveled arcade buttons at y=282
   const pulse = 1 + Math.sin(state.time * 4.2) * 0.03;
   drawCandyButton(ctx, BUTTON_RECTS.shopTitle, '🛍 LOJA', '#fde047', '#f59e0b', '#b45309', OUT, 17);
   drawCandyButton(ctx, BUTTON_RECTS.play, 'JOGAR', '#4ade80', '#16a34a', '#166534', '#ffffff', 24, pulse);
@@ -1162,7 +1512,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.fill(); ctx.stroke();
   }
 
-  // Coin badge top-right + v5.0 badge bottom-left
+  // Coin badge top-right + v6.0 badge bottom-left
   ctx.fillStyle = '#fff7e6';
   ctx.strokeStyle = OUT; ctx.lineWidth = 3;
   roundRect(ctx, LOGICAL_W - 126, 16, 108, 36, 18);
@@ -1176,7 +1526,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v5.0', 14, LOGICAL_H - 14);
+  ctx.fillText('v6.0', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
