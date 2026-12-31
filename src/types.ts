@@ -1,0 +1,249 @@
+export type GameMode = 'title' | 'launching' | 'playing' | 'underwater' | 'gameover';
+
+export type ZoneId =
+  | 'submarino'
+  | 'cidade'
+  | 'ceu'
+  | 'estratosfera'
+  | 'espaco'
+  | 'hiperespaco';
+
+export type SkinId = 'classic' | 'sneakers' | 'aviator' | 'astronaut' | 'narwhal';
+
+export type DolphinColorId = 'blue' | 'pink' | 'purple' | 'gold' | 'mint';
+
+export type UpgradeId = 'startDonuts' | 'boostPower' | 'rushDuration' | 'magnet' | 'snorkel';
+
+export type BoostKind =
+  | 'trampoline'
+  | 'balloon'
+  | 'golden_toilet'
+  | 'rocket'
+  | 'flying_moto';
+
+export type HazardKind = 'thunder' | 'tnt' | 'octopus' | 'crow';
+
+export type DonutKind = 'pink' | 'gold' | 'pile' | 'rainbow';
+
+export interface ZoneConfig {
+  id: ZoneId;
+  label: string;
+  minY: number;
+  maxY: number;
+  gravity: number;
+  badgeColor: string;
+  skyTop: string;
+  skyBottom: string;
+}
+
+export interface CameraState {
+  x: number;
+  y: number;
+  zoom: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+export interface Dolphin {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  squash: number;
+  trail: Array<{ x: number; y: number }>;
+}
+
+export interface CloudPlatform {
+  id: number;
+  x: number;
+  y: number;
+  baseY: number;
+  w: number;
+  phase: number;
+  squish: number;
+  cooldown: number;
+}
+
+export interface DonutItem {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: DonutKind;
+  phase: number;
+  collected: boolean;
+  gravityBound?: boolean;
+}
+
+export interface TurboRing {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  used: boolean;
+  phase: number;
+}
+
+export interface BoostObject {
+  id: number;
+  x: number;
+  y: number;
+  baseY: number;
+  w: number;
+  kind: BoostKind;
+  phase: number;
+  cooldown: number;
+  used: boolean;
+}
+
+export interface HazardItem {
+  id: number;
+  x: number;
+  y: number;
+  baseY: number;
+  w: number;
+  kind: HazardKind;
+  phase: number;
+  cooldown: number;
+  hit: boolean;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  glow: boolean;
+  screenSpace?: boolean;
+}
+
+export interface Popup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  screenSpace?: boolean;
+}
+
+export interface Ripple {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface MissionState {
+  id: string;
+  label: string;
+  target: number;
+  progress: number;
+  reward: number;
+  completed: boolean;
+}
+
+export interface RunRecord {
+  score: number;
+  altitudeM: number;
+  distanceM: number;
+  zone: ZoneId;
+  date: string;
+}
+
+export interface SaveData {
+  coins: number;
+  bestAltitudeM: number;
+  bestDistanceM: number;
+  bestScore: number;
+  totalRuns: number;
+  totalDonuts: number;
+  bestCombo: number;
+  highestZone: ZoneId;
+  topRuns: RunRecord[];
+  lastCookieDate: string;
+  achievements: string[];
+  dolphinColor: DolphinColorId;
+  unlockedColors: DolphinColorId[];
+  upgrades: Record<UpgradeId, number>;
+  unlockedBoosts: BoostKind[];
+  unlockedSkins: SkinId[];
+  equippedSkin: SkinId;
+}
+
+export interface GameState {
+  mode: GameMode;
+  time: number;
+  entitySeq: number;
+  launchPhase: number;
+  diving: boolean;
+  worldDistance: number;
+  altitudeM: number;
+  maxAltitudeM: number;
+  score: number;
+  runCoins: number;
+  runBounces: number;
+  runDonuts: number;
+  runRainbows: number;
+  runRings: number;
+  donuts: number;
+  comboCount: number;
+  comboTimer: number;
+  comboChain: BoostKind[];
+  comboTitle: string;
+  comboTitleTimer: number;
+  rushTimer: number;
+  rushMax: number;
+  zapTimer: number;
+  shakeTimer: number;
+  crowBlindTimer: number;
+  underwaterUsed: boolean;
+  underwaterTimer: number;
+  geyserX: number;
+  zoneId: ZoneId;
+  zoneBannerText: string;
+  zoneBannerTimer: number;
+  mission: MissionState;
+  missionBannerText: string;
+  missionBannerTimer: number;
+  generatedChunks: Set<string>;
+  save: SaveData;
+  camera: CameraState;
+  dolphin: Dolphin;
+  clouds: CloudPlatform[];
+  items: DonutItem[];
+  rings: TurboRing[];
+  boosts: BoostObject[];
+  hazards: HazardItem[];
+  particles: Particle[];
+  popups: Popup[];
+  ripples: Ripple[];
+}
+
+export type AssetKey =
+  | 'dolphin_cute'
+  | 'donut_pink'
+  | 'donut_gold'
+  | 'donut_pile'
+  | 'donut_rainbow'
+  | 'cloud_bouncy'
+  | 'thundercloud'
+  | 'tnt_hazard'
+  | 'octopus'
+  | 'crow'
+  | 'boost_trampoline'
+  | 'boost_balloon'
+  | 'boost_toilet'
+  | 'boost_rocket'
+  | 'boost_moto'
+  | 'bg_city_sky'
+  | 'bg_space';
+
+export type AssetMap = Partial<Record<AssetKey, HTMLImageElement>>;

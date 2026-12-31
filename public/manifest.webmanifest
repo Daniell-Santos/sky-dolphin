@@ -1,0 +1,22 @@
+{
+  "name": "Sky Dolphin",
+  "short_name": "Sky Dolphin",
+  "description": "Jogo arcade estilo Sky Whale com golfinho fofo e rosquinhas!",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "theme_color": "#0ea5e9",
+  "background_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
