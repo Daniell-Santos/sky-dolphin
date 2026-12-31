@@ -31,9 +31,8 @@ export const BUTTON_RECTS = {
   recordsOver: { x: LOGICAL_W / 2 + 80, y: 284, w: 74, h: 50 },
   shareOver: { x: LOGICAL_W / 2 + 164, y: 284, w: 60, h: 50 },
   pause: { x: 14, y: 11, w: 42, h: 42 },
-  pauseResume: { x: LOGICAL_W / 2 - 110, y: 144, w: 220, h: 42 },
-  pauseRestart: { x: LOGICAL_W / 2 - 110, y: 196, w: 220, h: 42 },
-  pauseHome: { x: LOGICAL_W / 2 - 110, y: 248, w: 220, h: 42 },
+  pauseResume: { x: LOGICAL_W / 2 - 110, y: 172, w: 220, h: 46 },
+  pauseHome: { x: LOGICAL_W / 2 - 110, y: 228, w: 220, h: 46 },
   mute: { x: LOGICAL_W - 304, y: 13, w: 34, h: 34 },
   music: { x: LOGICAL_W - 344, y: 13, w: 34, h: 34 },
   dive: { x: LOGICAL_W - 98, y: LOGICAL_H - 68, w: 52, h: 52 },
@@ -1360,7 +1359,6 @@ export function renderGame(
 
   if (state.mode === 'launching') {
     drawLaunchMeter(ctx, state);
-    drawCandyButton(ctx, BUTTON_RECTS.pause, '🏠', '#fff7e6', '#e2e8f0', '#94a3b8', OUT, 16);
   } else if (state.mode === 'playing' || state.mode === 'underwater') {
     drawEdgeRadar(ctx, state, cam);
     drawVerticalAltitudeGauge(ctx, state);
@@ -1603,12 +1601,12 @@ function drawPauseOverlay(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#38bdf8';
   ctx.strokeStyle = OUT;
   ctx.lineWidth = 4;
-  roundRect(ctx, LOGICAL_W / 2 - 150, 78, 300, 234, 26);
+  roundRect(ctx, LOGICAL_W / 2 - 150, 88, 300, 214, 26);
   ctx.fill(); ctx.stroke();
 
   ctx.fillStyle = '#fff7e6';
   ctx.lineWidth = 2.5;
-  roundRect(ctx, LOGICAL_W / 2 - 140, 88, 280, 214, 20);
+  roundRect(ctx, LOGICAL_W / 2 - 140, 98, 280, 194, 20);
   ctx.fill(); ctx.stroke();
 
   ctx.textAlign = 'center';
@@ -1616,13 +1614,16 @@ function drawPauseOverlay(ctx: CanvasRenderingContext2D): void {
   ctx.font = `700 26px ${FONT_DISPLAY}`;
   ctx.lineWidth = 5;
   ctx.strokeStyle = OUT;
-  ctx.strokeText('PAUSADO', LOGICAL_W / 2, 118);
+  ctx.strokeText('PAUSADO', LOGICAL_W / 2, 126);
   ctx.fillStyle = '#fde047';
-  ctx.fillText('PAUSADO', LOGICAL_W / 2, 118);
+  ctx.fillText('PAUSADO', LOGICAL_W / 2, 126);
+
+  ctx.font = `600 11px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#475569';
+  ctx.fillText('Moedas e recorde são salvos ao sair!', LOGICAL_W / 2, 150);
 
   drawCandyButton(ctx, BUTTON_RECTS.pauseResume, '▶ Continuar', '#4ade80', '#16a34a', '#166534', '#ffffff', 17);
-  drawCandyButton(ctx, BUTTON_RECTS.pauseRestart, '↻ Reiniciar', '#fde047', '#f59e0b', '#b45309', OUT, 17);
-  drawCandyButton(ctx, BUTTON_RECTS.pauseHome, '🏠 Sair p/ Início', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 16);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseHome, '🏠 Voltar ao Início', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 16);
   ctx.restore();
 }
 
@@ -1765,7 +1766,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v7.1', 14, LOGICAL_H - 14);
+  ctx.fillText('v7.2', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 

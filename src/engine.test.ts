@@ -405,3 +405,25 @@ test('fragile cloud bounce spawns cloudShards that fall with gravity and expire'
   for (let i = 0; i < 20; i += 1) stepWorld(state, 0.1);
   assert.equal(state.cloudShards.length, 0);
 });
+
+test('exiting from pause via finishRun saves earned coins and records at pause point', () => {
+  const save = createDefaultSave();
+  save.coins = 50;
+  const state = createInitialState('playing', save);
+  state.save.coins += 25;
+  state.runCoins = 25;
+  state.score = 1350;
+  state.maxAltitudeM = 920;
+  state.dolphin.x = 4200;
+  assert.equal(togglePause(state, true), true);
+  finishRun(state);
+  // 50 base + 25 runCoins + 20 (first_flight) + 30 (reach_ceu at 920m)
+  assert.equal(save.coins, 125);
+  assert.ok(save.achievements.includes('first_flight'));
+  assert.ok(save.achievements.includes('reach_ceu'));
+  assert.equal(save.bestScore, 1350);
+  assert.equal(save.bestAltitudeM, 920);
+  assert.equal(save.topRuns.length, 1);
+  assert.equal(save.topRuns[0].score, 1350);
+  assert.equal(save.topRuns[0].altitudeM, 920);
+});

@@ -5,6 +5,7 @@ import { claimFortuneCookie } from './missions.ts';
 import {
   applyTapBoost,
   createInitialState,
+  finishRun,
   releaseLaunch,
   setDiving,
   startLaunchAim,
@@ -161,10 +162,6 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (state.mode === 'launching') {
-    if (hitPad(pt, BUTTON_RECTS.pause, 6)) {
-      state = createInitialState('title', loadSave());
-      return;
-    }
     const res = releaseLaunch(state);
     audio.play(res.quality === 'perfect' ? 'combo' : 'launch');
     audio.updateMusicState(state.zoneId, false);
@@ -201,11 +198,8 @@ canvas.addEventListener('pointerdown', (e) => {
       togglePause(state, false);
       return;
     }
-    if (hit(pt, BUTTON_RECTS.pauseRestart)) {
-      prepareLaunch();
-      return;
-    }
     if (hit(pt, BUTTON_RECTS.pauseHome)) {
+      finishRun(state);
       state = createInitialState('title', loadSave());
       return;
     }
