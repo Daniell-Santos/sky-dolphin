@@ -40,20 +40,20 @@ import { DIFFICULTY_CONFIG, getZoneForY } from './zones.ts';
 test('getZoneForY resolves all 7 physical altitude zones including doces', () => {
   assert.equal(getZoneForY(-50).id, 'submarino');
   assert.equal(getZoneForY(0).id, 'cidade');
-  assert.equal(getZoneForY(1500).id, 'ceu');
-  assert.equal(getZoneForY(2800).id, 'doces');
-  assert.equal(getZoneForY(4500).id, 'estratosfera');
-  assert.equal(getZoneForY(6500).id, 'espaco');
-  assert.equal(getZoneForY(8600).id, 'hiperespaco');
+  assert.equal(getZoneForY(4500).id, 'ceu');
+  assert.equal(getZoneForY(9000).id, 'doces');
+  assert.equal(getZoneForY(16000).id, 'estratosfera');
+  assert.equal(getZoneForY(24000).id, 'espaco');
+  assert.equal(getZoneForY(31000).id, 'hiperespaco');
 });
 
 test('per-world hazard pools assign unique enemies to each biome', () => {
-  assert.deepEqual(getHazardPoolForY(400), ['seagull', 'plant']);
-  assert.deepEqual(getHazardPoolForY(1800), ['plant', 'thunder', 'tnt']);
-  assert.deepEqual(getHazardPoolForY(3000), ['thunder', 'tnt', 'drone']);
-  assert.deepEqual(getHazardPoolForY(4500), ['drone', 'plasma']);
-  assert.deepEqual(getHazardPoolForY(6500), ['ufo', 'asteroid']);
-  assert.deepEqual(getHazardPoolForY(9000), ['jellyfish', 'asteroid']);
+  assert.deepEqual(getHazardPoolForY(1000), ['seagull', 'plant']);
+  assert.deepEqual(getHazardPoolForY(5000), ['plant', 'thunder', 'tnt']);
+  assert.deepEqual(getHazardPoolForY(10000), ['thunder', 'tnt', 'drone']);
+  assert.deepEqual(getHazardPoolForY(16000), ['drone', 'plasma']);
+  assert.deepEqual(getHazardPoolForY(24000), ['ufo', 'asteroid']);
+  assert.deepEqual(getHazardPoolForY(31000), ['jellyfish', 'asteroid']);
 });
 
 test('all 6 full-art illustrated skins are purchasable and equippable', () => {
@@ -209,7 +209,7 @@ test('finishRun tracks topRuns (max 5), highestZone, and first_flight achievemen
   [120, 950, 400, 1500, 620, 2100, 300].forEach((sc, i) => {
     const state = createInitialState('playing', save);
     state.score = sc;
-    state.maxAltitudeM = i === 5 ? 1600 : 250;
+    state.maxAltitudeM = i === 5 ? 5800 : 450;
     state.dolphin.x = (i + 1) * 1000;
     finishRun(state);
     checkAchievements(state);

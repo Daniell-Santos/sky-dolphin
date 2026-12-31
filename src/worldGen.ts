@@ -21,11 +21,11 @@ function nextId(state: GameState): number {
 }
 
 export function getHazardPoolForY(y: number): readonly HazardKind[] {
-  if (y < 1000) return ['seagull', 'plant'];
-  if (y < 2300) return ['plant', 'thunder', 'tnt'];
-  if (y < 3900) return ['thunder', 'tnt', 'drone'];
-  if (y < 5900) return ['drone', 'plasma'];
-  if (y < 8400) return ['ufo', 'asteroid'];
+  if (y < 3200) return ['seagull', 'plant'];
+  if (y < 7600) return ['plant', 'thunder', 'tnt'];
+  if (y < 13200) return ['thunder', 'tnt', 'drone'];
+  if (y < 20400) return ['drone', 'plasma'];
+  if (y < 29600) return ['ufo', 'asteroid'];
   return ['jellyfish', 'asteroid'];
 }
 
@@ -63,8 +63,8 @@ function generateChunk(state: GameState, cx: number, by: number): void {
 
   // 1) Compact bouncy clouds with biome variants, fragile & moving mechanics
   const cloudCount = cx === 0 && by === 0 ? 2 : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
-  const altShrink = Math.max(0.80, 1 - by * 0.035);
-  const variant: 0 | 1 | 2 = by >= 6 && by <= 10 ? 1 : by > 10 ? 2 : 0;
+  const altShrink = Math.max(0.80, 1 - Math.min(20, by) * 0.012);
+  const variant: 0 | 1 | 2 = y0 >= 7600 && y0 < 13200 ? 1 : y0 >= 13200 ? 2 : 0;
   let firstCloud: { x: number; y: number } | null = null;
   for (let i = 0; i < cloudCount; i += 1) {
     const wx = x0 + 70 + i * (CHUNK_W / cloudCount) + rng() * 140;

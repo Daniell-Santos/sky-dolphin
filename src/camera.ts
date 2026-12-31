@@ -33,7 +33,7 @@ export function updateCamera(
 
   // Dynamic zoom opens smoothly at high speed / high altitude
   const speedFactor = Math.max(0, Math.min(1, (speed - 280) / 520));
-  const altFactor = Math.max(0, Math.min(1, dolphin.y / 4500));
+  const altFactor = Math.max(0, Math.min(1, dolphin.y / 14000));
   const targetZoom = underwater
     ? 0.96
     : Math.max(0.74, Math.min(0.90, 0.89 - speedFactor * 0.08 - altFactor * 0.07));

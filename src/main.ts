@@ -96,6 +96,14 @@ function hit(pt: { x: number; y: number }, r: { x: number; y: number; w: number;
   return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
 }
 
+function hitPad(
+  pt: { x: number; y: number },
+  r: { x: number; y: number; w: number; h: number },
+  pad: number,
+): boolean {
+  return pt.x >= r.x - pad && pt.x <= r.x + r.w + pad && pt.y >= r.y - pad && pt.y <= r.y + r.h + pad;
+}
+
 function prepareLaunch(): void {
   state = createInitialState('launching', loadSave());
   startLaunchAim(state);
@@ -153,6 +161,10 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (state.mode === 'launching') {
+    if (hitPad(pt, BUTTON_RECTS.pause, 6)) {
+      state = createInitialState('title', loadSave());
+      return;
+    }
     const res = releaseLaunch(state);
     audio.play(res.quality === 'perfect' ? 'combo' : 'launch');
     audio.updateMusicState(state.zoneId, false);
@@ -200,7 +212,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (hit(pt, BUTTON_RECTS.pause)) {
+  if (hitPad(pt, BUTTON_RECTS.pause, 6)) {
     togglePause(state, true);
     return;
   }

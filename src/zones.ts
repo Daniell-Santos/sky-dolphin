@@ -87,7 +87,7 @@ export const ZONES: readonly ZoneConfig[] = [
     id: 'cidade',
     label: 'Cidade',
     minY: 0,
-    maxY: 1000,
+    maxY: 3200,
     gravity: 1080,
     badgeColor: '#38bdf8',
     skyTop: '#0ea5e9',
@@ -96,9 +96,9 @@ export const ZONES: readonly ZoneConfig[] = [
   {
     id: 'ceu',
     label: 'Céu',
-    minY: 1000,
-    maxY: 2300,
-    gravity: 990,
+    minY: 3200,
+    maxY: 7600,
+    gravity: 1000,
     badgeColor: '#22d3ee',
     skyTop: '#0284c7',
     skyBottom: '#7dd3fc',
@@ -106,9 +106,9 @@ export const ZONES: readonly ZoneConfig[] = [
   {
     id: 'doces',
     label: 'Mundo Doce',
-    minY: 2300,
-    maxY: 3900,
-    gravity: 920,
+    minY: 7600,
+    maxY: 13200,
+    gravity: 930,
     badgeColor: '#e879f9',
     skyTop: '#c026d3',
     skyBottom: '#f472b6',
@@ -116,9 +116,9 @@ export const ZONES: readonly ZoneConfig[] = [
   {
     id: 'estratosfera',
     label: 'Estratosfera',
-    minY: 3900,
-    maxY: 5900,
-    gravity: 830,
+    minY: 13200,
+    maxY: 20400,
+    gravity: 850,
     badgeColor: '#818cf8',
     skyTop: '#1e1b4b',
     skyBottom: '#3b82f6',
@@ -126,9 +126,9 @@ export const ZONES: readonly ZoneConfig[] = [
   {
     id: 'espaco',
     label: 'Espaço',
-    minY: 5900,
-    maxY: 8400,
-    gravity: 640,
+    minY: 20400,
+    maxY: 29600,
+    gravity: 700,
     badgeColor: '#f472b6',
     skyTop: '#0f0728',
     skyBottom: '#31105c',
@@ -136,16 +136,16 @@ export const ZONES: readonly ZoneConfig[] = [
   {
     id: 'hiperespaco',
     label: 'Galáxia',
-    minY: 8400,
+    minY: 29600,
     maxY: Infinity,
-    gravity: 540,
+    gravity: 590,
     badgeColor: '#fde047',
     skyTop: '#090418',
     skyBottom: '#581c87',
   },
 ];
 
-export const MAX_GAUGE_Y = 9600;
+export const MAX_GAUGE_Y = 34000;
 
 export function getZoneForY(worldY: number): ZoneConfig {
   if (worldY < 0) return ZONES[0];

@@ -30,7 +30,7 @@ export const BUTTON_RECTS = {
   shopOver: { x: LOGICAL_W / 2 - 42, y: 284, w: 112, h: 50 },
   recordsOver: { x: LOGICAL_W / 2 + 80, y: 284, w: 74, h: 50 },
   shareOver: { x: LOGICAL_W / 2 + 164, y: 284, w: 60, h: 50 },
-  pause: { x: 14, y: 12, w: 36, h: 36 },
+  pause: { x: 14, y: 11, w: 42, h: 42 },
   pauseResume: { x: LOGICAL_W / 2 - 110, y: 144, w: 220, h: 42 },
   pauseRestart: { x: LOGICAL_W / 2 - 110, y: 196, w: 220, h: 42 },
   pauseHome: { x: LOGICAL_W / 2 - 110, y: 248, w: 220, h: 42 },
@@ -122,14 +122,14 @@ function lerpRgb(c1: [number, number, number], c2: [number, number, number], t: 
 
 function sampleSkyPalette(camY: number): { top: string; mid: string; bot: string } {
   const stops: Array<[number, [number, number, number], [number, number, number], [number, number, number]]> = [
-    [-220, [2, 118, 178], [4, 78, 128], [6, 36, 68]],          // Underwater
-    [0, [56, 189, 248], [135, 222, 255], [254, 240, 215]],     // Sunny Ocean/City
-    [1000, [31, 200, 235], [76, 217, 245], [186, 242, 255]],   // Bright Cyan Sky
-    [2600, [216, 70, 239], [232, 121, 249], [244, 114, 182]],  // Mundo Doce
-    [3800, [192, 38, 211], [236, 72, 153], [249, 168, 212]],   // Deep Mundo Doce
-    [4800, [26, 27, 82], [68, 56, 152], [96, 165, 250]],       // Stratosphere Twilight
-    [6600, [14, 8, 46], [42, 18, 92], [76, 29, 149]],          // Outer Space
-    [8800, [20, 6, 48], [88, 28, 135], [190, 24, 93]],         // Candy Galaxy
+    [-220, [2, 118, 178], [4, 78, 128], [6, 36, 68]],           // Underwater
+    [0, [56, 189, 248], [135, 222, 255], [254, 240, 215]],      // Sunny Ocean/City
+    [3400, [31, 200, 235], [76, 217, 245], [186, 242, 255]],    // Bright Cyan Sky
+    [8200, [216, 70, 239], [232, 121, 249], [244, 114, 182]],   // Mundo Doce start
+    [12600, [192, 38, 211], [236, 72, 153], [249, 168, 212]],   // Deep Mundo Doce
+    [15500, [26, 27, 82], [68, 56, 152], [96, 165, 250]],       // Stratosphere Twilight
+    [22500, [14, 8, 46], [42, 18, 92], [76, 29, 149]],          // Outer Space
+    [31000, [20, 6, 48], [88, 28, 135], [190, 24, 93]],         // Candy Galaxy
   ];
   if (camY <= stops[0][0]) {
     const [, t, m, b] = stops[0];
@@ -365,12 +365,12 @@ function drawSeamlessBiomes(
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
   // 2) Bright Sun + soft beams in low/mid sky
-  const sunAlpha = Math.max(0, Math.min(1, 1 - (camY - 1900) / 1400));
+  const sunAlpha = Math.max(0, Math.min(1, 1 - (camY - 6500) / 5000));
   if (sunAlpha > 0.02 && camY > -150) {
     ctx.save();
     ctx.globalAlpha = sunAlpha;
     const sunX = LOGICAL_W * 0.78;
-    const sunY = 74 + Math.max(0, camY * 0.04);
+    const sunY = 74 + Math.max(0, camY * 0.015);
     ctx.translate(sunX, sunY);
     ctx.rotate(state.time * 0.08);
     ctx.fillStyle = 'rgba(255, 250, 205, 0.16)';
@@ -394,9 +394,9 @@ function drawSeamlessBiomes(
     ctx.fill();
   }
 
-  // 3) Seamless Rainbow Arch in Sky (visible between 150..2400)
+  // 3) Seamless Rainbow Arch in Sky (visible across 0..9000)
   const rainbowAlpha =
-    Math.max(0, Math.min(1, (camY + 60) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 1900) / 700)));
+    Math.max(0, Math.min(1, (camY + 60) / 1000)) * (1 - Math.max(0, Math.min(1, (camY - 6800) / 2200)));
   if (rainbowAlpha > 0.03) {
     ctx.save();
     ctx.globalAlpha = rainbowAlpha * 0.34;
@@ -412,9 +412,9 @@ function drawSeamlessBiomes(
     ctx.restore();
   }
 
-  // 3b) Cyan Sky soft horizontal wave ribbons (camY 200..2500)
+  // 3b) Cyan Sky soft horizontal wave ribbons (camY 600..7800)
   const cyanWaveAlpha =
-    Math.max(0, Math.min(1, (camY - 200) / 350)) * (1 - Math.max(0, Math.min(1, (camY - 2100) / 400)));
+    Math.max(0, Math.min(1, (camY - 600) / 1200)) * (1 - Math.max(0, Math.min(1, (camY - 6600) / 1200)));
   if (cyanWaveAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = cyanWaveAlpha;
@@ -438,15 +438,15 @@ function drawSeamlessBiomes(
     ctx.restore();
   }
 
-  // 3c) Mundo Doce translucent parallax silhouettes (camY 2000..4300, alpha 0.22)
+  // 3c) Mundo Doce translucent parallax silhouettes (camY 7000..14200, alpha 0.22)
   const candyAlpha =
-    Math.max(0, Math.min(1, (camY - 2000) / 420)) * (1 - Math.max(0, Math.min(1, (camY - 3880) / 420)));
+    Math.max(0, Math.min(1, (camY - 7000) / 1000)) * (1 - Math.max(0, Math.min(1, (camY - 12800) / 1400)));
   if (candyAlpha > 0.02) {
     drawCandySilhouettes(ctx, camX, camY, state.time, candyAlpha * 0.22);
   }
 
   // 4) Soft far-parallax Sky Whale clouds floating transparently (no square tiles!)
-  const farCloudAlpha = Math.max(0, Math.min(0.15, (1 - (camY - 2400) / 1500) * 0.15));
+  const farCloudAlpha = Math.max(0, Math.min(0.15, (1 - (camY - 7600) / 4500) * 0.15));
   if (farCloudAlpha > 0.015 && camY > -80) {
     ctx.save();
     ctx.globalAlpha = farCloudAlpha;
@@ -507,9 +507,9 @@ function drawSeamlessBiomes(
     ctx.restore();
   }
 
-  // 6) Stratosphere: Curved Cyan Earth Horizon + Aurora Borealis (3800..6600)
+  // 6) Stratosphere: Curved Cyan Earth Horizon + Aurora Borealis (12400..21800)
   const auroraAlpha =
-    Math.max(0, Math.min(1, (camY - 3800) / 800)) * (1 - Math.max(0, Math.min(1, (camY - 5800) / 1000)));
+    Math.max(0, Math.min(1, (camY - 12400) / 2400)) * (1 - Math.max(0, Math.min(1, (camY - 19600) / 2200)));
   if (auroraAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = auroraAlpha;
@@ -530,7 +530,7 @@ function drawSeamlessBiomes(
     ctx.fill();
 
     // Glowing curved Earth atmospheric limb
-    const limbDrop = Math.max(0, (camY - 4000) * 0.08);
+    const limbDrop = Math.max(0, (camY - 13000) * 0.03);
     ctx.strokeStyle = 'rgba(125,211,252,0.85)';
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -540,8 +540,8 @@ function drawSeamlessBiomes(
   }
 
   // 7) Space & Candy Galaxy: Stars + Shooting Stars + Ringed Donut-Planets!
-  if (camY > 3800) {
-    const starAlpha = Math.max(0, Math.min(1, (camY - 3800) / 1400));
+  if (camY > 12200) {
+    const starAlpha = Math.max(0, Math.min(1, (camY - 12200) / 4500));
     ctx.save();
     for (let i = 0; i < 64; i += 1) {
       const sx = (((i * 197 - camX * (0.06 + (i % 3) * 0.04)) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
@@ -553,7 +553,7 @@ function drawSeamlessBiomes(
       ctx.fill();
     }
     // Shooting stars / rainbow comets
-    if (camY > 4500) {
+    if (camY > 18500) {
       const p = (state.time * 0.42) % 1;
       if (p < 0.34) {
         const sp = p / 0.34;
@@ -561,7 +561,7 @@ function drawSeamlessBiomes(
         const shy = 34 + sp * 140;
         const sg = ctx.createLinearGradient(shx, shy, shx + 76, shy - 26);
         sg.addColorStop(0, 'rgba(255,255,255,0.95)');
-        sg.addColorStop(0.4, camY > 7400 ? 'rgba(244,114,182,0.7)' : 'rgba(125,211,252,0.7)');
+        sg.addColorStop(0.4, camY > 27500 ? 'rgba(244,114,182,0.7)' : 'rgba(125,211,252,0.7)');
         sg.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.strokeStyle = sg;
         ctx.lineWidth = 4;
@@ -575,8 +575,8 @@ function drawSeamlessBiomes(
   }
 
   // Space ringed planets & Candy Galaxy Donut-Planets
-  if (camY > 4400) {
-    const pAlpha = Math.max(0, Math.min(1, (camY - 4400) / 1400));
+  if (camY > 18500) {
+    const pAlpha = Math.max(0, Math.min(1, (camY - 18500) / 3500));
     ctx.save();
     ctx.globalAlpha = pAlpha;
     const span = LOGICAL_W + 320;
@@ -584,7 +584,7 @@ function drawSeamlessBiomes(
     const py1 = 105 + Math.sin(state.time * 0.5) * 8;
     drawDonutPlanet(ctx, px1, py1, 34, '#f472b6', '#fde047');
 
-    if (camY > 6800) {
+    if (camY > 26500) {
       const px2 = (((LOGICAL_W * 0.25 - camX * 0.07) % span) + span) % span - 160;
       const py2 = 225 + Math.cos(state.time * 0.4) * 10;
       drawDonutPlanet(ctx, px2, py2, 26, '#a855f7', '#22d3ee');
@@ -593,8 +593,8 @@ function drawSeamlessBiomes(
   }
 
   // Candy Galaxy nebula glow blooms
-  if (camY > 7200) {
-    const ga = Math.max(0, Math.min(0.45, (camY - 7200) / 1600));
+  if (camY > 27500) {
+    const ga = Math.max(0, Math.min(0.45, (camY - 27500) / 4500));
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = ga;
@@ -821,11 +821,11 @@ function drawVerticalAltitudeGauge(ctx: CanvasRenderingContext2D, state: GameSta
 
   const milestones: Array<[number, string]> = [
     [0, '🌊'],
-    [1100, '☁️'],
-    [2300, '🍭'],
-    [3900, '🌌'],
-    [5800, '🪐'],
-    [8200, '✨'],
+    [3200, '☁️'],
+    [7600, '🍭'],
+    [13200, '🌌'],
+    [20400, '🪐'],
+    [29600, '✨'],
   ];
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'right';
@@ -1360,6 +1360,7 @@ export function renderGame(
 
   if (state.mode === 'launching') {
     drawLaunchMeter(ctx, state);
+    drawCandyButton(ctx, BUTTON_RECTS.pause, '🏠', '#fff7e6', '#e2e8f0', '#94a3b8', OUT, 16);
   } else if (state.mode === 'playing' || state.mode === 'underwater') {
     drawEdgeRadar(ctx, state, cam);
     drawVerticalAltitudeGauge(ctx, state);
@@ -1416,31 +1417,31 @@ function drawHud(
   ctx.save();
 
   // Top-left: Chunky white '||' Pause button
-  drawCandyButton(ctx, BUTTON_RECTS.pause, '||', '#ffffff', '#e2e8f0', '#94a3b8', OUT, 15);
+  drawCandyButton(ctx, BUTTON_RECTS.pause, '||', '#ffffff', '#e2e8f0', '#94a3b8', OUT, 16);
 
   // Top-left: Compact purple/cream pill showing altitude + mini zone chip
-  const pillGrad = ctx.createLinearGradient(58, 12, 58, 48);
+  const pillGrad = ctx.createLinearGradient(66, 12, 66, 48);
   pillGrad.addColorStop(0, '#fff7e6');
   pillGrad.addColorStop(1, '#f3e8ff');
   ctx.fillStyle = pillGrad;
   ctx.strokeStyle = OUT;
   ctx.lineWidth = 3;
-  roundRect(ctx, 58, 12, 198, 36, 18);
+  roundRect(ctx, 66, 12, 198, 36, 18);
   ctx.fill(); ctx.stroke();
   ctx.font = `700 15px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#4c1d95';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, 98, 30.5);
+  ctx.fillText(`${state.altitudeM.toLocaleString('pt-BR')}m`, 106, 30.5);
 
   ctx.fillStyle = zone.badgeColor;
-  roundRect(ctx, 138, 17, 110, 26, 13);
+  roundRect(ctx, 146, 17, 110, 26, 13);
   ctx.fill();
   ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = 3; ctx.strokeText(zone.label, 193, 30.5);
-  ctx.fillText(zone.label, 193, 30.5);
+  ctx.lineWidth = 3; ctx.strokeText(zone.label, 201, 30.5);
+  ctx.fillText(zone.label, 201, 30.5);
 
   // Top-right: Music & Mute buttons neatly tucked left of coins/score pill
   drawCandyButton(ctx, BUTTON_RECTS.music, '🎵', musicMuted ? '#94a3b8' : '#7dd3fc', musicMuted ? '#64748b' : '#0284c7', musicMuted ? '#475569' : '#0369a1', '#ffffff', 14);
@@ -1619,9 +1620,9 @@ function drawPauseOverlay(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#fde047';
   ctx.fillText('PAUSADO', LOGICAL_W / 2, 118);
 
-  drawCandyButton(ctx, BUTTON_RECTS.pauseResume, 'Continuar', '#4ade80', '#16a34a', '#166534', '#ffffff', 17);
-  drawCandyButton(ctx, BUTTON_RECTS.pauseRestart, 'Reiniciar', '#fde047', '#f59e0b', '#b45309', OUT, 17);
-  drawCandyButton(ctx, BUTTON_RECTS.pauseHome, 'Início', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 17);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseResume, '▶ Continuar', '#4ade80', '#16a34a', '#166534', '#ffffff', 17);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseRestart, '↻ Reiniciar', '#fde047', '#f59e0b', '#b45309', OUT, 17);
+  drawCandyButton(ctx, BUTTON_RECTS.pauseHome, '🏠 Sair p/ Início', '#7dd3fc', '#0284c7', '#0369a1', '#ffffff', 16);
   ctx.restore();
 }
 
@@ -1764,7 +1765,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v7.0', 14, LOGICAL_H - 14);
+  ctx.fillText('v7.1', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
