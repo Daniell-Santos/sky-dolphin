@@ -35,6 +35,11 @@ export const ASSET_PATHS: Record<AssetKey, string> = {
   boost_toilet: './assets/boost_toilet.png',
   boost_rocket: './assets/boost_rocket.png',
   boost_moto: './assets/boost_moto.png',
+  skin_halloween_sheet: './assets/skin_halloween_sheet.png',
+  skin_natal_sheet: './assets/skin_natal_sheet.png',
+  hz_plant_sheet: './assets/hz_plant_sheet.png',
+  hz_seagull_sheet: './assets/hz_seagull_sheet.png',
+  hz_jellyfish_sheet: './assets/hz_jellyfish_sheet.png',
 };
 
 declare global {

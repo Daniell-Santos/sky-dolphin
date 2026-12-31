@@ -13,6 +13,8 @@ export type ZoneId =
 
 export type SkinId = 'classic' | 'halloween' | 'natal' | 'astronaut' | 'pirate' | 'narwhal';
 
+export type NarwhalMood = 'happy' | 'boost' | 'eat' | 'scared' | 'hurt' | 'rush';
+
 export type DolphinColorId = 'blue' | 'pink' | 'purple' | 'gold' | 'mint';
 
 export type UpgradeId = 'startDonuts' | 'boostPower' | 'rushDuration' | 'magnet' | 'snorkel';
@@ -162,6 +164,19 @@ export interface Ripple {
   maxLife: number;
 }
 
+export interface CloudShard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  rot: number;
+  vrot: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 export interface MissionState {
   id: string;
   label: string;
@@ -227,6 +242,9 @@ export interface GameState {
   comboTitleTimer: number;
   rushTimer: number;
   rushMax: number;
+  eatTimer: number;
+  boostAnimTimer: number;
+  hitstopTimer: number;
   zapTimer: number;
   shakeTimer: number;
   crowBlindTimer: number;
@@ -252,6 +270,7 @@ export interface GameState {
   particles: Particle[];
   popups: Popup[];
   ripples: Ripple[];
+  cloudShards: CloudShard[];
 }
 
 export type AssetKey =
@@ -288,6 +307,11 @@ export type AssetKey =
   | 'boost_lips'
   | 'boost_toilet'
   | 'boost_rocket'
-  | 'boost_moto';
+  | 'boost_moto'
+  | 'skin_halloween_sheet'
+  | 'skin_natal_sheet'
+  | 'hz_plant_sheet'
+  | 'hz_seagull_sheet'
+  | 'hz_jellyfish_sheet';
 
 export type AssetMap = Partial<Record<AssetKey, HTMLImageElement>>;

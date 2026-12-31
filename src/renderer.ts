@@ -1,5 +1,6 @@
 import { LOGICAL_H, LOGICAL_W, worldToScreen } from './camera.ts';
 import { canClaimFortuneCookie } from './missions.ts';
+import { getNarwhalMood } from './physics.ts';
 import { DOLPHIN_COLORS } from './shop.ts';
 import type {
   AssetKey,
@@ -9,6 +10,7 @@ import type {
   DifficultyId,
   GameState,
   HazardKind,
+  NarwhalMood,
   SkinId,
 } from './types.ts';
 import { DIFFICULTY_CONFIG, getZoneForY, MAX_GAUGE_Y } from './zones.ts';
@@ -46,6 +48,20 @@ const SKIN_ASSET: Record<SkinId, AssetKey> = {
   narwhal: 'skin_narwhal',
 };
 
+const SKIN_SHEET_ASSET: Partial<Record<SkinId, AssetKey>> = {
+  halloween: 'skin_halloween_sheet',
+  natal: 'skin_natal_sheet',
+};
+
+const MOOD_CELL: Record<NarwhalMood, [number, number]> = {
+  happy: [0, 0],
+  boost: [1, 0],
+  eat: [2, 0],
+  scared: [0, 1],
+  hurt: [1, 1],
+  rush: [2, 1],
+};
+
 const HAZARD_ASSET: Record<HazardKind, AssetKey> = {
   seagull: 'hz_seagull',
   mine: 'hz_mine',
@@ -59,6 +75,12 @@ const HAZARD_ASSET: Record<HazardKind, AssetKey> = {
   plant: 'hz_plant',
 };
 
+const HAZARD_SHEET_ASSET: Partial<Record<HazardKind, AssetKey>> = {
+  plant: 'hz_plant_sheet',
+  seagull: 'hz_seagull_sheet',
+  jellyfish: 'hz_jellyfish_sheet',
+};
+
 const BOOST_ASSET: Record<BoostKind, AssetKey> = {
   trampoline: 'boost_trampoline',
   balloon: 'boost_balloon',
@@ -70,6 +92,21 @@ const BOOST_ASSET: Record<BoostKind, AssetKey> = {
   money: 'boost_money',
   lips: 'boost_lips',
 };
+
+function drawSheetFrame(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  col: number,
+  row: number,
+  cols: number,
+  rows: number,
+  dw: number,
+  dh: number,
+): void {
+  const cw = img.naturalWidth / cols;
+  const ch = img.naturalHeight / rows;
+  ctx.drawImage(img, col * cw, row * ch, cw, ch, -dw / 2, -dh / 2, dw, dh);
+}
 
 const CLOUD_KEYS: readonly AssetKey[] = ['cloud_1', 'cloud_2', 'cloud_3'];
 
@@ -896,6 +933,29 @@ export function renderGame(
     ctx.restore();
   }
 
+  // Cloud shards (fragile cloud shatter puffs)
+  for (const sh of state.cloudShards) {
+    const sp = worldToScreen(sh.x, sh.y, cam);
+    if (sp.x < -80 || sp.x > LOGICAL_W + 80 || sp.y < -80 || sp.y > LOGICAL_H + 80) continue;
+    const alpha = Math.max(0, Math.min(1, sh.life / Math.max(0.01, sh.maxLife)));
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(sh.rot);
+    ctx.scale(z, z);
+    ctx.globalAlpha = alpha * 0.92;
+    ctx.fillStyle = sh.color;
+    ctx.beginPath();
+    ctx.arc(-sh.r * 0.35, sh.r * 0.08, sh.r * 0.62, 0, Math.PI * 2);
+    ctx.arc(sh.r * 0.35, sh.r * 0.08, sh.r * 0.58, 0, Math.PI * 2);
+    ctx.arc(0, -sh.r * 0.18, sh.r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.arc(-sh.r * 0.15, -sh.r * 0.25, sh.r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Turbo Rings
   for (const rg of state.rings) {
     if (rg.used) continue;
@@ -925,6 +985,41 @@ export function renderGame(
     ctx.translate(sp.x, sp.y);
     ctx.rotate(Math.sin(state.time * 3 + b.phase) * 0.08);
     ctx.scale(z, z);
+
+    if (b.kind === 'money') {
+      const flut = Math.sin(state.time * 9 + b.phase);
+      ctx.scale(1 + flut * 0.08, 1 - flut * 0.06);
+    } else if (b.kind === 'monkey') {
+      const cheer = Math.sin(state.time * 4.5 + b.phase);
+      ctx.rotate(cheer * 0.09);
+      ctx.scale(1 + cheer * 0.04, 1 - cheer * 0.04);
+    } else if (b.kind === 'lips') {
+      const kiss = 1 + Math.sin(state.time * 3.6 + b.phase) * 0.07;
+      ctx.scale(kiss, kiss);
+    } else if (b.kind === 'rocket' || b.kind === 'flying_moto') {
+      const flick = 0.8 + Math.sin(state.time * 42 + b.phase) * 0.25;
+      const fx = -b.w * 0.38;
+      const fy = b.kind === 'flying_moto' ? b.w * 0.1 : 0;
+      const flameLen = b.w * 0.56 * flick;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(251,146,60,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - b.w * 0.15);
+      ctx.lineTo(fx - flameLen, fy);
+      ctx.lineTo(fx, fy + b.w * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(254,240,138,0.95)';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - b.w * 0.08);
+      ctx.lineTo(fx - flameLen * 0.62, fy);
+      ctx.lineTo(fx, fy + b.w * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     if (im && im.complete && im.naturalWidth > 0) {
       const h = (im.naturalHeight / im.naturalWidth) * b.w;
       ctx.drawImage(im, -b.w / 2, -h / 2, b.w, h);
@@ -932,17 +1027,23 @@ export function renderGame(
     ctx.restore();
   }
 
-  // World-exclusive Hazards & Animals (10 illustrated sprites!)
+  // World-exclusive Hazards & Animals (10 illustrated sprites + animated 2-frame sheets!)
   for (const hz of state.hazards) {
     if (hz.hit) continue;
     const sp = worldToScreen(hz.x, hz.y, cam);
     if (sp.x < -140 || sp.x > LOGICAL_W + 140 || sp.y < -140 || sp.y > LOGICAL_H + 140) continue;
+    const sheetKey = HAZARD_SHEET_ASSET[hz.kind];
+    const sheetImg = sheetKey ? assets[sheetKey] : undefined;
+    const hasSheet = Boolean(sheetImg && sheetImg.complete && sheetImg.naturalWidth > 0);
     const im = assets[HAZARD_ASSET[hz.kind]];
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.scale(z, z);
+
+    let hzFrame = 0;
     if (hz.kind === 'thunder') {
       const active = Math.sin(state.time * 3.2 + hz.phase) > -0.25;
+      hzFrame = active ? 1 : 0;
       if (active) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -957,19 +1058,76 @@ export function renderGame(
         ctx.fill();
         ctx.restore();
       } else {
-        ctx.globalAlpha = 0.52;
+        ctx.globalAlpha = hasSheet ? 0.78 : 0.52;
       }
     } else if (hz.kind === 'plant') {
-      const chomp = 1 + Math.sin(state.time * 6.5 + hz.phase) * 0.11;
+      const wave = Math.sin(state.time * 7.5 + hz.phase);
+      hzFrame = wave > 0.35 ? 1 : 0;
+      const chomp = 1 + wave * 0.08;
       ctx.scale(2 - chomp, chomp);
+    } else if (hz.kind === 'seagull') {
+      hzFrame = Math.floor(state.time * 8.5 + hz.phase) % 2;
+    } else if (hz.kind === 'jellyfish') {
+      hzFrame = Math.floor(state.time * 3.8 + hz.phase) % 2;
+    } else if (hz.kind === 'ufo') {
+      const beamPulse = 0.22 + (Math.sin(state.time * 6 + hz.phase) * 0.5 + 0.5) * 0.16;
+      const bh = hz.w * 0.95;
+      const bg = ctx.createLinearGradient(0, hz.w * 0.1, 0, bh);
+      bg.addColorStop(0, `rgba(74,222,128,${beamPulse.toFixed(3)})`);
+      bg.addColorStop(1, 'rgba(74,222,128,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(-hz.w * 0.22, hz.w * 0.1);
+      ctx.lineTo(hz.w * 0.22, hz.w * 0.1);
+      ctx.lineTo(hz.w * 0.52, bh);
+      ctx.lineTo(-hz.w * 0.52, bh);
+      ctx.closePath();
+      ctx.fill();
     } else if (hz.kind === 'tnt' || hz.kind === 'mine') {
       ctx.rotate(Math.sin(state.time * 3.5 + hz.phase) * 0.14);
     } else if (hz.kind === 'asteroid') {
+      const flick = 0.85 + Math.sin(state.time * 34 + hz.phase) * 0.2;
+      const tx = hz.w * 0.88 * flick;
+      const ty = -hz.w * 0.72 * flick;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const fg = ctx.createLinearGradient(0, 0, tx, ty);
+      fg.addColorStop(0, 'rgba(254,240,138,0.9)');
+      fg.addColorStop(0.45, 'rgba(251,146,60,0.65)');
+      fg.addColorStop(1, 'rgba(239,68,68,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(-hz.w * 0.22, -hz.w * 0.24);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(hz.w * 0.26, hz.w * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       ctx.rotate(state.time * 1.4 + hz.phase);
     }
-    if (im && im.complete && im.naturalWidth > 0) {
+
+    if (hasSheet && sheetImg) {
+      drawSheetFrame(ctx, sheetImg, hzFrame, 0, 2, 1, hz.w, hz.w);
+    } else if (im && im.complete && im.naturalWidth > 0) {
       const h = (im.naturalHeight / im.naturalWidth) * hz.w;
       ctx.drawImage(im, -hz.w / 2, -h / 2, hz.w, h);
+    }
+
+    if (hz.kind === 'mine' && Math.sin(state.time * 10 + hz.phase) > 0.1) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const mg = ctx.createRadialGradient(0, -hz.w * 0.36, 1, 0, -hz.w * 0.36, hz.w * 0.24);
+      mg.addColorStop(0, 'rgba(255,90,90,0.95)');
+      mg.addColorStop(1, 'rgba(239,68,68,0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(0, -hz.w * 0.36, hz.w * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#ff2a2a';
+      ctx.beginPath();
+      ctx.arc(0, -hz.w * 0.36, 3.6, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1038,10 +1196,14 @@ export function renderGame(
     ctx.restore();
   }
 
-  // Full-Art Illustrated Skin Dolphin / Narval Roxo (compact crisp horizontal dw = 72)
+  // Full-Art Animated Sprite-Sheet Skin Dolphin / Narval Roxo
+  const mood = getNarwhalMood(state);
+  const panicX = mood === 'scared' ? Math.sin(state.time * 52) * 2.2 : 0;
+  const panicY = mood === 'scared' ? Math.cos(state.time * 58) * 1.8 : 0;
+  const chompScale = mood === 'eat' ? 1 + Math.sin(state.eatTimer * 28) * 0.11 : 1;
   const dsp = worldToScreen(d.x, d.y, cam);
   ctx.save();
-  ctx.translate(dsp.x, dsp.y);
+  ctx.translate(dsp.x + panicX, dsp.y + panicY);
   if (state.rushTimer > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1060,10 +1222,17 @@ export function renderGame(
     ctx.restore();
   }
   ctx.rotate(d.angle);
-  ctx.scale((2 - d.squash) * z, d.squash * z);
+  ctx.scale((2 - d.squash) * chompScale * z, d.squash * chompScale * z);
+  const skinSheetKey = SKIN_SHEET_ASSET[state.save.equippedSkin];
+  const skinSheet = skinSheetKey ? assets[skinSheetKey] : undefined;
+  const hasSkinSheet = Boolean(skinSheet && skinSheet.complete && skinSheet.naturalWidth > 0);
   const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
-  const dw = 72;
-  const dh = skinImg && skinImg.naturalWidth > 0 ? (skinImg.naturalHeight / skinImg.naturalWidth) * dw : 72;
+  const dw = 74;
+  const dh = hasSkinSheet
+    ? (140 / 200) * dw
+    : skinImg && skinImg.naturalWidth > 0
+      ? (skinImg.naturalHeight / skinImg.naturalWidth) * dw
+      : 52;
   // Subtle spinning propeller ellipse shimmer above back when moving
   if (Math.hypot(d.vx, d.vy) > 60) {
     ctx.save();
@@ -1083,7 +1252,17 @@ export function renderGame(
     ctx.restore();
   }
   const colorDef = DOLPHIN_COLORS.find((c) => c.id === state.save.dolphinColor);
-  if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
+  const [mCol, mRow] = MOOD_CELL[mood];
+  if (hasSkinSheet && skinSheet) {
+    if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx && state.save.equippedSkin === 'classic') {
+      ctx.save();
+      ctx.filter = colorDef.filter;
+      drawSheetFrame(ctx, skinSheet, mCol, mRow, 3, 2, dw, dh);
+      ctx.restore();
+    } else {
+      drawSheetFrame(ctx, skinSheet, mCol, mRow, 3, 2, dw, dh);
+    }
+  } else if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
     if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx && state.save.equippedSkin === 'classic') {
       ctx.save();
       ctx.filter = colorDef.filter;
@@ -1093,12 +1272,43 @@ export function renderGame(
       ctx.drawImage(skinImg, -dw / 2, -dh / 2, dw, dh);
     }
   }
+  // Scared comic cyan sweat drop near forehead
+  if (mood === 'scared') {
+    const dropProg = (state.time * 2.8) % 1;
+    const sx = dw * 0.16;
+    const sy = -dh * 0.36 + dropProg * 12;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.28, Math.sin(dropProg * Math.PI));
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 6);
+    ctx.quadraticCurveTo(sx + 5, sy + 2, sx, sy + 5);
+    ctx.quadraticCurveTo(sx - 5, sy + 2, sx, sy - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   if (state.zapTimer > 0 && Math.floor(state.time * 24) % 2 === 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(253,224,71,0.52)';
     ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+
+  // Hurt comic orbiting golden stars above the narwhal's head
+  if (mood === 'hurt') {
+    ctx.save();
+    ctx.translate(dsp.x + panicX, dsp.y + panicY - 30 * z);
+    ctx.scale(z, z);
+    for (let i = 0; i < 3; i += 1) {
+      const a = state.time * 6.5 + (i * Math.PI * 2) / 3;
+      drawSpinningStar(ctx, Math.cos(a) * 24, Math.sin(a) * 7.5, 6.2, state.time * 5 + i, '#fde047');
+    }
+    ctx.restore();
+  }
 
   drawOceanAndUnderwater(ctx, state, cam);
 
@@ -1471,11 +1681,39 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(LOGICAL_W / 2, ringY, 54, 38, -0.15, 0, Math.PI * 2); ctx.stroke();
+  const previewPhase = state.time % 8.4;
+  const previewMood: NarwhalMood =
+    previewPhase > 6.8 && previewPhase < 7.8
+      ? 'rush'
+      : previewPhase > 3.2 && previewPhase < 4.4
+        ? 'boost'
+        : 'happy';
+  const [pCol, pRow] = MOOD_CELL[previewMood];
+  const previewSheetKey = SKIN_SHEET_ASSET[state.save.equippedSkin];
+  const previewSheet = previewSheetKey ? assets[previewSheetKey] : undefined;
+  const hasPreviewSheet = Boolean(previewSheet && previewSheet.complete && previewSheet.naturalWidth > 0);
   const skinImg = assets[SKIN_ASSET[state.save.equippedSkin]] || assets.skin_classic;
-  if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
+  const colorDef = DOLPHIN_COLORS.find((c) => c.id === state.save.dolphinColor);
+  ctx.translate(LOGICAL_W / 2, ringY - 2);
+  if (previewMood !== 'happy') {
+    const pScale = 1 + Math.sin(state.time * 12) * 0.04;
+    ctx.scale(pScale, pScale);
+  }
+  if (hasPreviewSheet && previewSheet) {
+    const pw = 116;
+    const ph = (140 / 200) * pw;
+    if (colorDef && colorDef.filter !== 'none' && 'filter' in ctx && state.save.equippedSkin === 'classic') {
+      ctx.save();
+      ctx.filter = colorDef.filter;
+      drawSheetFrame(ctx, previewSheet, pCol, pRow, 3, 2, pw, ph);
+      ctx.restore();
+    } else {
+      drawSheetFrame(ctx, previewSheet, pCol, pRow, 3, 2, pw, ph);
+    }
+  } else if (skinImg && skinImg.complete && skinImg.naturalWidth > 0) {
     const h = 84;
     const w = (skinImg.naturalWidth / skinImg.naturalHeight) * h;
-    ctx.drawImage(skinImg, LOGICAL_W / 2 - w / 2, ringY - h / 2 - 2, w, h);
+    ctx.drawImage(skinImg, -w / 2, -h / 2, w, h);
   }
   ctx.restore();
 
@@ -1512,7 +1750,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
     ctx.fill(); ctx.stroke();
   }
 
-  // Coin badge top-right + v6.1 badge bottom-left
+  // Coin badge top-right + v7.0 badge bottom-left
   ctx.fillStyle = '#fff7e6';
   ctx.strokeStyle = OUT; ctx.lineWidth = 3;
   roundRect(ctx, LOGICAL_W - 126, 16, 108, 36, 18);
@@ -1526,7 +1764,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v6.1', 14, LOGICAL_H - 14);
+  ctx.fillText('v7.0', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 

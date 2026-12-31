@@ -17,6 +17,7 @@ import {
   createInitialState,
   enterUnderwaterRescue,
   finishRun,
+  getNarwhalMood,
   launchRun,
   releaseLaunch,
   setDiving,
@@ -315,4 +316,92 @@ test('comboWords records bizarre chain and caps at 5 entries', () => {
   applyBoostObject(state, make(7, 'rocket'));
   assert.equal(state.comboWords.length, 5);
   assert.deepEqual(state.comboWords, ['Money', 'Monkey', 'Double Toilet', 'Kiss', 'Rocket']);
+});
+
+test('getNarwhalMood resolves all 6 moods with exact priority', () => {
+  const state = createInitialState('playing');
+  state.dolphin.vy = 100;
+  state.donuts = 3;
+  assert.equal(getNarwhalMood(state), 'happy');
+
+  state.boostAnimTimer = 0.25;
+  assert.equal(getNarwhalMood(state), 'boost');
+
+  state.dolphin.vy = -240;
+  assert.equal(getNarwhalMood(state), 'scared');
+
+  state.dolphin.vy = 100;
+  state.diving = true;
+  assert.equal(getNarwhalMood(state), 'scared');
+
+  state.diving = false;
+  state.donuts = 0;
+  state.dolphin.vy = -60;
+  assert.equal(getNarwhalMood(state), 'scared');
+
+  state.eatTimer = 0.2;
+  assert.equal(getNarwhalMood(state), 'eat');
+
+  state.comboCount = 3;
+  assert.equal(getNarwhalMood(state), 'rush');
+  state.comboCount = 0;
+  state.rushTimer = 1.0;
+  assert.equal(getNarwhalMood(state), 'rush');
+
+  state.zapTimer = 0.3;
+  assert.equal(getNarwhalMood(state), 'hurt');
+});
+
+test('hitstopTimer pauses physics briefly on heavy hazard hit then resumes cleanly', () => {
+  const state = createInitialState('playing');
+  const plant = { id: 950, x: 200, y: 300, baseY: 300, w: 50, kind: 'plant' as const, phase: 0, cooldown: 0, hit: false };
+  assert.equal(applyHazardHit(state, plant), true);
+  assert.equal(state.zapTimer, 0.65);
+  assert.ok(state.hitstopTimer > 0.04);
+
+  const x0 = state.dolphin.x;
+  const t0 = state.time;
+  stepWorld(state, 0.02);
+  assert.equal(state.dolphin.x, x0);
+  assert.equal(state.time, t0);
+  assert.ok(state.hitstopTimer > 0);
+
+  stepWorld(state, 0.04);
+  assert.equal(state.hitstopTimer, 0);
+  assert.equal(state.dolphin.x, x0);
+
+  stepWorld(state, 0.05);
+  assert.ok(state.dolphin.x > x0);
+  assert.ok(state.time > t0);
+});
+
+test('fragile cloud bounce spawns cloudShards that fall with gravity and expire', () => {
+  const state = createInitialState('playing');
+  const cloud = {
+    id: 960,
+    x: 300,
+    y: 260,
+    baseX: 300,
+    baseY: 260,
+    w: 75,
+    variant: 0 as const,
+    phase: 0,
+    squish: 0,
+    cooldown: 0,
+    fragile: true,
+  };
+  state.clouds.push(cloud);
+  assert.equal(state.cloudShards.length, 0);
+  applyCloudBounce(state, cloud);
+  assert.equal(cloud.broken, true);
+  assert.equal(state.cloudShards.length, 7);
+  assert.equal(state.boostAnimTimer, 0.42);
+
+  const vy0 = state.cloudShards[0].vy;
+  stepWorld(state, 0.1);
+  assert.ok(state.cloudShards.length > 0);
+  assert.ok(state.cloudShards[0].vy < vy0);
+
+  for (let i = 0; i < 20; i += 1) stepWorld(state, 0.1);
+  assert.equal(state.cloudShards.length, 0);
 });

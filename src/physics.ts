@@ -10,6 +10,7 @@ import type {
   GameMode,
   GameState,
   HazardItem,
+  NarwhalMood,
   SaveData,
   TurboRing,
 } from './types.ts';
@@ -28,6 +29,40 @@ const ZONE_RANK: Record<GameState['zoneId'], number> = {
   espaco: 5,
   hiperespaco: 6,
 };
+
+export function getNarwhalMood(state: GameState): NarwhalMood {
+  if (state.zapTimer > 0) return 'hurt';
+  if (state.rushTimer > 0 || state.comboCount >= 3) return 'rush';
+  if (state.eatTimer > 0) return 'eat';
+  if (
+    state.mode === 'playing' &&
+    (state.diving || state.dolphin.vy < -220 || (state.donuts === 0 && state.dolphin.vy < -40))
+  ) {
+    return 'scared';
+  }
+  if (state.boostAnimTimer > 0) return 'boost';
+  return 'happy';
+}
+
+function addWaterArcSplash(state: GameState, x: number, y: number, count: number): void {
+  const colors = ['#ffffff', '#bae6fd', '#7dd3fc', '#38bdf8'];
+  for (let i = 0; i < count; i += 1) {
+    const t = count > 1 ? i / (count - 1) : 0.5;
+    const ang = Math.PI * (0.2 + t * 0.6) + (Math.random() - 0.5) * 0.14;
+    const mag = 220 + Math.random() * 190;
+    state.particles.push({
+      x: x + (t - 0.5) * 28,
+      y,
+      vx: Math.cos(ang) * mag,
+      vy: Math.sin(ang) * mag,
+      size: 3.4 + Math.random() * 3.2,
+      color: colors[i % colors.length],
+      life: 0.48 + Math.random() * 0.34,
+      maxLife: 0.82,
+      glow: i % 2 === 0,
+    });
+  }
+}
 
 export function togglePause(state: GameState, forced?: boolean): boolean {
   state.paused = forced !== undefined ? forced : !state.paused;
@@ -99,6 +134,9 @@ export function createInitialState(
     comboTitleTimer: 0,
     rushTimer: 0,
     rushMax,
+    eatTimer: 0,
+    boostAnimTimer: 0,
+    hitstopTimer: 0,
     zapTimer: 0,
     shakeTimer: 0,
     crowBlindTimer: 0,
@@ -135,6 +173,7 @@ export function createInitialState(
     particles: [],
     popups: [],
     ripples: [],
+    cloudShards: [],
   };
 
   state.entitySeq = 10;
@@ -177,7 +216,9 @@ export function releaseLaunch(state: GameState): { quality: 'perfect' | 'great' 
   state.dolphin.vy = 685 * boostMult;
   state.dolphin.y = 60;
   state.dolphin.squash = 1.28;
+  state.boostAnimTimer = 0.45;
   addBurst(state, state.dolphin.x, 12, ['#ffffff', '#7dd3fc', '#bae6fd'], 18, 230, 4.6);
+  addWaterArcSplash(state, state.dolphin.x, 10, 12);
   return { quality, mult };
 }
 
@@ -188,7 +229,9 @@ export function launchRun(state: GameState): void {
   state.dolphin.vy = 685 * boostMult;
   state.dolphin.y = 60;
   state.dolphin.squash = 1.25;
+  state.boostAnimTimer = 0.45;
   addBurst(state, state.dolphin.x, 12, ['#ffffff', '#7dd3fc', '#bae6fd'], 16, 220, 4.5);
+  addWaterArcSplash(state, state.dolphin.x, 10, 10);
   addPopup(state, state.dolphin.x + 24, 110, 'SPLASH! VOA!', '#ffffff');
 }
 
@@ -204,6 +247,7 @@ export function applyTapBoost(
   if (state.mode === 'underwater') {
     state.dolphin.vx = Math.min(640, state.dolphin.vx + 55);
     state.dolphin.vy = Math.max(state.dolphin.vy, 90);
+    state.boostAnimTimer = 0.38;
     return true;
   }
   state.diving = false;
@@ -211,6 +255,7 @@ export function applyTapBoost(
     state.dolphin.vx = Math.min(820, state.dolphin.vx + 35);
     state.dolphin.vy = Math.max(state.dolphin.vy, 380);
     state.dolphin.squash = 1.16;
+    state.boostAnimTimer = 0.38;
     if (screenX !== undefined && screenY !== undefined) {
       state.ripples.push({ x: screenX, y: screenY, r: 8, life: 0.34, maxLife: 0.34 });
     }
@@ -226,6 +271,7 @@ export function applyTapBoost(
   d.vy = Math.max(d.vy * 0.16, 0) + 455 * boostMult;
   d.vx = Math.max(285, Math.min(545, d.vx + 42 * boostMult));
   d.squash = 1.24;
+  state.boostAnimTimer = 0.38;
   if (screenX !== undefined && screenY !== undefined) {
     state.ripples.push({ x: screenX, y: screenY, r: 8, life: 0.38, maxLife: 0.38 });
   }
@@ -242,6 +288,7 @@ export function applyCloudBounce(state: GameState, cloud: CloudPlatform): void {
   state.dolphin.vy = Math.max(state.dolphin.vy, superBounce ? 700 : 540);
   state.dolphin.vx = Math.max(295, Math.min(590, state.dolphin.vx + (superBounce ? 62 : 34)));
   state.dolphin.squash = superBounce ? 0.72 : 0.78;
+  state.boostAnimTimer = 0.42;
   state.comboCount += 1;
   state.runBounces += 1;
   state.comboTimer = 3.4;
@@ -249,6 +296,20 @@ export function applyCloudBounce(state: GameState, cloud: CloudPlatform): void {
 
   if (cloud.fragile) {
     cloud.broken = true;
+    for (let i = 0; i < 7; i += 1) {
+      state.cloudShards.push({
+        x: cloud.x + (i - 3) * 10,
+        y: cloud.y,
+        vx: (i - 3) * 42 + (Math.random() - 0.5) * 28,
+        vy: 60 + Math.random() * 120,
+        r: 6 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 6,
+        color: i % 2 === 0 ? '#e0e7ff' : '#c4b5fd',
+        life: 0.7 + Math.random() * 0.35,
+        maxLife: 1.05,
+      });
+    }
     addBurst(state, cloud.x, cloud.y + 10, ['#ffffff', '#e9d5ff', '#d8b4fe'], 18, 190, 4.2);
   }
 
@@ -286,6 +347,7 @@ export function applyTurboRing(state: GameState, ring: TurboRing): void {
   state.dolphin.vx = Math.max(360, Math.min(700, state.dolphin.vx + 145));
   state.dolphin.vy = Math.max(state.dolphin.vy + 240, 610);
   state.dolphin.squash = 1.28;
+  state.boostAnimTimer = 0.48;
   state.score += 55;
   state.runCoins += 2;
   state.save.coins += 2;
@@ -302,6 +364,10 @@ export function applyBoostObject(state: GameState, obj: BoostObject): void {
   state.dolphin.vx = Math.max(330, Math.min(760, state.dolphin.vx + cfg.vxAdd));
   state.dolphin.vy = Math.max(state.dolphin.vy, cfg.vyLaunch);
   state.dolphin.squash = 1.32;
+  state.boostAnimTimer = 0.5;
+  if (obj.kind === 'golden_toilet' || obj.kind === 'rocket' || obj.kind === 'flying_moto') {
+    state.hitstopTimer = 0.042;
+  }
   const { title, mult } = registerComboHit(state, obj.kind);
   if (state.comboCount > state.save.bestCombo) state.save.bestCombo = state.comboCount;
   state.score += cfg.score * mult;
@@ -311,12 +377,19 @@ export function applyBoostObject(state: GameState, obj: BoostObject): void {
   updateMissionProgress(state, { type: 'combo', count: state.comboCount });
   checkAchievements(state);
   addBurst(state, obj.x, obj.y, [cfg.color, '#ffffff', '#fde047'], 18, 230, 4.4);
+  if (obj.kind === 'lips') {
+    addBurst(state, obj.x, obj.y, ['#fb7185', '#f43f5e', '#fecdd3', '#ffffff'], 16, 200, 4.6);
+  } else if (obj.kind === 'golden_toilet') {
+    addBurst(state, obj.x, obj.y - 6, ['#22d3ee', '#7dd3fc', '#ffffff'], 20, 250, 4.6);
+  }
   addPopup(state, obj.x, obj.y + 44, title, cfg.color);
 }
 
 export function collectDonut(state: GameState, item: DonutItem): DonutItem['kind'] {
   item.collected = true;
+  state.eatTimer = 0.36;
   if (item.kind === 'rainbow') {
+    state.hitstopTimer = 0.038;
     state.donuts += 3;
     state.runDonuts += 3;
     state.runRainbows += 1;
@@ -338,6 +411,7 @@ export function collectDonut(state: GameState, item: DonutItem): DonutItem['kind
     return 'rainbow';
   }
   if (item.kind === 'pile') {
+    state.hitstopTimer = 0.038;
     state.donuts += 4;
     state.runDonuts += 4;
     state.save.totalDonuts += 4;
@@ -410,7 +484,8 @@ export function applyHazardHit(state: GameState, hazard: HazardItem): boolean {
   state.comboChain = [];
   state.comboWords = [];
   state.comboTimer = 0;
-  state.zapTimer = 0.42;
+  state.zapTimer = 0.65;
+  state.hitstopTimer = 0.045;
   state.shakeTimer = 0.3;
 
   const diffCfg = DIFFICULTY_CONFIG[state.difficulty];
@@ -536,6 +611,10 @@ export function stepWorld(
   onSfx?: (sfx: SfxType) => void,
 ): void {
   if (state.paused) return;
+  if (state.hitstopTimer > 0) {
+    state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
+    return;
+  }
   const diffCfg = DIFFICULTY_CONFIG[state.difficulty];
   const distSpeedMult = 1 + Math.min(0.6, (state.worldDistance / 400) * diffCfg.speedScaleRate);
 
@@ -548,6 +627,8 @@ export function stepWorld(
   const rushing = state.rushTimer > 0;
 
   if (state.rushTimer > 0) state.rushTimer = Math.max(0, state.rushTimer - dt);
+  if (state.eatTimer > 0) state.eatTimer = Math.max(0, state.eatTimer - dt);
+  if (state.boostAnimTimer > 0) state.boostAnimTimer = Math.max(0, state.boostAnimTimer - dt);
   if (state.zapTimer > 0) state.zapTimer = Math.max(0, state.zapTimer - dt);
   if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
   if (state.crowBlindTimer > 0) state.crowBlindTimer = Math.max(0, state.crowBlindTimer - dt);
@@ -766,6 +847,29 @@ export function stepWorld(
       onSfx?.(kind === 'rainbow' ? 'rush' : kind === 'pile' ? 'pile' : 'donut');
     }
   }
+
+  if (playing && getNarwhalMood(state) === 'scared' && Math.random() < dt * 11) {
+    state.particles.push({
+      x: d.x + 8,
+      y: d.y + 18,
+      vx: -30 - Math.random() * 35,
+      vy: 65 + Math.random() * 45,
+      size: 2.6 + Math.random() * 1.8,
+      color: Math.random() < 0.5 ? '#e0f2fe' : '#7dd3fc',
+      life: 0.38,
+      maxLife: 0.38,
+      glow: true,
+    });
+  }
+
+  for (const s of state.cloudShards) {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.vy -= 520 * dt;
+    s.rot += s.vrot * dt;
+    s.life -= dt;
+  }
+  state.cloudShards = state.cloudShards.filter((s) => s.life > 0);
 
   for (const p of state.particles) {
     p.x += p.vx * dt;

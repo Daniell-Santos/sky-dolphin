@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sky-dolphin-v6.1';
+const CACHE_NAME = 'sky-dolphin-v7';
 const PRECACHE = [
   './',
   './index.html',
@@ -40,6 +40,11 @@ const PRECACHE = [
   './assets/boost_monkey.png',
   './assets/boost_money.png',
   './assets/boost_lips.png',
+  './assets/skin_halloween_sheet.png',
+  './assets/skin_natal_sheet.png',
+  './assets/hz_plant_sheet.png',
+  './assets/hz_seagull_sheet.png',
+  './assets/hz_jellyfish_sheet.png',
 ];
 
 self.addEventListener('install', (event) => {
