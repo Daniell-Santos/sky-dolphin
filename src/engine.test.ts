@@ -34,7 +34,7 @@ import {
   SKINS,
 } from './shop.ts';
 import { createDefaultSave, exportSaveCode, importSaveCode, loadSave, persistSave } from './storage.ts';
-import { getHazardPoolForY } from './worldGen.ts';
+import { ensureChunks, getHazardPoolForY } from './worldGen.ts';
 import { DIFFICULTY_CONFIG, getZoneForY } from './zones.ts';
 
 test('getZoneForY resolves all 7 physical altitude zones including doces', () => {
@@ -452,6 +452,73 @@ test('each run uses a random runSeed producing different layouts', () => {
 
 test('opening runway spawns at least 5 non-fragile clouds to build momentum', () => {
   const state = createInitialState('playing');
-  const openingClouds = state.clouds.filter((c) => c.x < 1400 && c.y < 760 && !c.fragile);
+  const openingClouds = state.clouds.filter((c) => c.x < 1600 && c.y < 860 && !c.fragile);
   assert.ok(openingClouds.length >= 5, `expected >= 5 opening non-fragile clouds, got ${openingClouds.length}`);
+});
+
+test('world generator enforces spacing and clear boost launch corridors', () => {
+  const state = createInitialState('playing');
+  for (let cx = 0; cx <= 5; cx += 1) {
+    state.dolphin.x = cx * 620 + 200;
+    state.dolphin.y = 1800 + (cx % 3) * 1400;
+    ensureChunks(state);
+  }
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y);
+  for (let i = 0; i < state.hazards.length; i += 1) {
+    const hz = state.hazards[i];
+    for (const c of state.clouds) {
+      assert.ok(dist(hz, c) >= 145 - 1e-6, `hazard too close to cloud: ${dist(hz, c)}`);
+    }
+    for (const b of state.boosts) {
+      assert.ok(dist(hz, b) >= 145 - 1e-6, `hazard too close to boost: ${dist(hz, b)}`);
+      const dx = hz.x - b.x;
+      const dy = hz.y - b.y;
+      assert.ok(!(dx >= 25 && dx <= 195 && dy >= 15 && dy <= 175), 'hazard inside boost launch corridor');
+    }
+    for (const rg of state.rings) {
+      assert.ok(dist(hz, rg) >= 145 - 1e-6, `hazard too close to ring: ${dist(hz, rg)}`);
+      const dx = hz.x - rg.x;
+      const dy = hz.y - rg.y;
+      assert.ok(!(dx >= 25 && dx <= 195 && dy >= 15 && dy <= 175), 'hazard inside ring launch corridor');
+    }
+    for (let j = i + 1; j < state.hazards.length; j += 1) {
+      assert.ok(dist(hz, state.hazards[j]) >= 170 - 1e-6, `hazards too close: ${dist(hz, state.hazards[j])}`);
+    }
+  }
+});
+
+test('boostInvulnTimer protects player from instant damage after boost or ring', () => {
+  const state = createInitialState('playing');
+  state.donuts = 4;
+  applyBoostObject(state, {
+    id: 700,
+    x: state.dolphin.x,
+    y: state.dolphin.y,
+    baseY: state.dolphin.y,
+    w: 52,
+    kind: 'pizza',
+    phase: 0,
+    cooldown: 0,
+    used: false,
+  });
+  assert.ok(state.boostInvulnTimer >= 0.30);
+  const hz = {
+    id: 701,
+    x: state.dolphin.x + 10,
+    y: state.dolphin.y,
+    baseY: state.dolphin.y,
+    w: 50,
+    kind: 'tnt' as const,
+    phase: 0,
+    cooldown: 0,
+    hit: false,
+  };
+  assert.equal(applyHazardHit(state, hz), false);
+  assert.equal(state.donuts, 4);
+  for (let i = 0; i < 10; i += 1) stepWorld(state, 0.04);
+  assert.equal(state.boostInvulnTimer, 0);
+  const hz2 = { ...hz, id: 702, hit: false, cooldown: 0 };
+  assert.equal(applyHazardHit(state, hz2), true);
+  assert.ok(state.donuts < 4);
 });

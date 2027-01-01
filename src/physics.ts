@@ -109,12 +109,12 @@ export function createInitialState(
   const rushMax = 4.0 + save.upgrades.rushDuration * 1.0;
   const runSeed =
     (((Math.random() * 0x7fffffff) | 0) ^ (Date.now() & 0x7fffffff) ^ ((Math.random() * 0x7fffffff) | 0)) | 1;
-  const c1x = 290 + Math.random() * 65;
-  const c1y = 205 + Math.random() * 65;
-  const c2x = 520 + Math.random() * 85;
-  const c2y = 335 + Math.random() * 95;
-  const c3x = 760 + Math.random() * 95;
-  const c3y = 235 + Math.random() * 110;
+  const c1x = 290 + Math.random() * 50;
+  const c1y = 205 + Math.random() * 50;
+  const c2x = 520 + Math.random() * 60;
+  const c2y = 345 + Math.random() * 65;
+  const c3x = 760 + Math.random() * 70;
+  const c3y = 225 + Math.random() * 70;
 
   const state: GameState = {
     mode,
@@ -143,6 +143,7 @@ export function createInitialState(
     comboTitleTimer: 0,
     rushTimer: 0,
     rushMax,
+    boostInvulnTimer: 0,
     eatTimer: 0,
     boostAnimTimer: 0,
     hitstopTimer: 0,
@@ -358,6 +359,7 @@ export function applyTurboRing(state: GameState, ring: TurboRing): void {
   state.dolphin.vy = Math.max(state.dolphin.vy + 240, 610);
   state.dolphin.squash = 1.28;
   state.boostAnimTimer = 0.48;
+  state.boostInvulnTimer = Math.max(state.boostInvulnTimer, 0.30);
   state.score += 55;
   state.runCoins += 2;
   state.save.coins += 2;
@@ -375,6 +377,7 @@ export function applyBoostObject(state: GameState, obj: BoostObject): void {
   state.dolphin.vy = Math.max(state.dolphin.vy, cfg.vyLaunch);
   state.dolphin.squash = 1.32;
   state.boostAnimTimer = 0.5;
+  state.boostInvulnTimer = Math.max(state.boostInvulnTimer, 0.30);
   if (obj.kind === 'golden_toilet' || obj.kind === 'rocket' || obj.kind === 'flying_moto') {
     state.hitstopTimer = 0.042;
   }
@@ -481,7 +484,7 @@ export function collectDonut(state: GameState, item: DonutItem): DonutItem['kind
 }
 
 export function applyHazardHit(state: GameState, hazard: HazardItem): boolean {
-  if (state.rushTimer > 0) {
+  if (state.rushTimer > 0 || state.boostInvulnTimer > 0) {
     hazard.hit = true;
     state.score += 90;
     addBurst(state, hazard.x, hazard.y, RAINBOW, 16, 200, 4.0);
@@ -637,6 +640,7 @@ export function stepWorld(
   const rushing = state.rushTimer > 0;
 
   if (state.rushTimer > 0) state.rushTimer = Math.max(0, state.rushTimer - dt);
+  if (state.boostInvulnTimer > 0) state.boostInvulnTimer = Math.max(0, state.boostInvulnTimer - dt);
   if (state.eatTimer > 0) state.eatTimer = Math.max(0, state.eatTimer - dt);
   if (state.boostAnimTimer > 0) state.boostAnimTimer = Math.max(0, state.boostAnimTimer - dt);
   if (state.zapTimer > 0) state.zapTimer = Math.max(0, state.zapTimer - dt);

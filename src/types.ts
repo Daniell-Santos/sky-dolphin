@@ -243,6 +243,7 @@ export interface GameState {
   comboTitleTimer: number;
   rushTimer: number;
   rushMax: number;
+  boostInvulnTimer: number;
   eatTimer: number;
   boostAnimTimer: number;
   hitstopTimer: number;
@@ -309,10 +310,17 @@ export type AssetKey =
   | 'boost_toilet'
   | 'boost_rocket'
   | 'boost_moto'
+  | 'skin_classic_sheet'
   | 'skin_halloween_sheet'
   | 'skin_natal_sheet'
+  | 'skin_astronaut_sheet'
+  | 'skin_pirate_sheet'
+  | 'skin_narwhal_sheet'
   | 'hz_plant_sheet'
   | 'hz_seagull_sheet'
-  | 'hz_jellyfish_sheet';
+  | 'hz_jellyfish_sheet'
+  | 'hz_thunder_sheet'
+  | 'boost_monkey_sheet'
+  | 'boost_lips_sheet';
 
 export type AssetMap = Partial<Record<AssetKey, HTMLImageElement>>;

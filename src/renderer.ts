@@ -48,8 +48,12 @@ const SKIN_ASSET: Record<SkinId, AssetKey> = {
 };
 
 const SKIN_SHEET_ASSET: Partial<Record<SkinId, AssetKey>> = {
+  classic: 'skin_classic_sheet',
   halloween: 'skin_halloween_sheet',
   natal: 'skin_natal_sheet',
+  astronaut: 'skin_astronaut_sheet',
+  pirate: 'skin_pirate_sheet',
+  narwhal: 'skin_narwhal_sheet',
 };
 
 const MOOD_CELL: Record<NarwhalMood, [number, number]> = {
@@ -78,6 +82,12 @@ const HAZARD_SHEET_ASSET: Partial<Record<HazardKind, AssetKey>> = {
   plant: 'hz_plant_sheet',
   seagull: 'hz_seagull_sheet',
   jellyfish: 'hz_jellyfish_sheet',
+  thunder: 'hz_thunder_sheet',
+};
+
+const BOOST_SHEET_ASSET: Partial<Record<BoostKind, AssetKey>> = {
+  monkey: 'boost_monkey_sheet',
+  lips: 'boost_lips_sheet',
 };
 
 const BOOST_ASSET: Record<BoostKind, AssetKey> = {
@@ -1019,7 +1029,16 @@ export function renderGame(
       ctx.restore();
     }
 
-    if (im && im.complete && im.naturalWidth > 0) {
+    const bSheetKey = BOOST_SHEET_ASSET[b.kind];
+    const bSheetImg = bSheetKey ? assets[bSheetKey] : undefined;
+    const hasBSheet = Boolean(bSheetImg && bSheetImg.complete && bSheetImg.naturalWidth > 0);
+    if (hasBSheet && bSheetImg) {
+      const bFrame =
+        b.kind === 'monkey'
+          ? Math.floor(state.time * 4.5 + b.phase) % 2
+          : Math.floor(state.time * 3.6 + b.phase) % 2;
+      drawSheetFrame(ctx, bSheetImg, bFrame, 0, 2, 1, b.w, b.w);
+    } else if (im && im.complete && im.naturalWidth > 0) {
       const h = (im.naturalHeight / im.naturalWidth) * b.w;
       ctx.drawImage(im, -b.w / 2, -h / 2, b.w, h);
     }
@@ -1766,7 +1785,7 @@ function drawTitleOverlay(ctx: CanvasRenderingContext2D, state: GameState, asset
   ctx.font = `700 11px ${FONT_DISPLAY}`;
   ctx.fillStyle = 'rgba(38,28,71,0.75)';
   ctx.textAlign = 'left';
-  ctx.fillText('v7.4', 14, LOGICAL_H - 14);
+  ctx.fillText('v8.0', 14, LOGICAL_H - 14);
   ctx.restore();
 }
 
