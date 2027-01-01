@@ -96,10 +96,10 @@ function generateChunk(state: GameState, cx: number, by: number): void {
   const rng = seededRand(Math.imul(cx + 1, 73856093) ^ Math.imul(by + 1, 19349663) ^ state.runSeed);
   const x0 = cx * CHUNK_W;
   const y0 = Math.max(95, by * BAND_H + 50);
-  const isOpening = cx <= 2 && by <= 1;
+  const isOpening = cx <= 3 && by <= 1;
 
-  // 1) Compact bouncy clouds (min 140px apart)
-  const cloudCount = isOpening ? 2 : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
+  // 1) Compact bouncy clouds (min 140px apart, friendlier opening runway across all difficulties)
+  const cloudCount = isOpening ? (by === 0 ? 3 : 2) : state.difficulty === 'normal' && rng() < 0.35 ? 2 : 1;
   const altShrink = Math.max(0.80, 1 - Math.min(20, by) * 0.012);
   const variant: 0 | 1 | 2 = y0 >= 7600 && y0 < 13200 ? 1 : y0 >= 13200 ? 2 : 0;
   let firstCloud: Pos | null = null;
@@ -117,13 +117,15 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     );
     if (!pos) continue;
     if (!firstCloud) firstCloud = pos;
+    const rawW = (66 + rng() * 18) * diff.cloudScale * altShrink;
+    const w = isOpening ? Math.min(89, Math.max(76, rawW)) : rawW;
     state.clouds.push({
       id: nextId(state),
       x: pos.x,
       y: pos.y,
       baseX: pos.x,
       baseY: pos.y,
-      w: (66 + rng() * 18) * diff.cloudScale * altShrink,
+      w,
       variant,
       phase: rng() * Math.PI * 2,
       squish: 0,
@@ -205,8 +207,9 @@ function generateChunk(state: GameState, cx: number, by: number): void {
     0.88,
     (0.42 + by * 0.06 + Math.min(0.18, cx * 0.015)) * diff.hazardRateMult,
   );
-  const openingHazMult = cx === 1 && by === 0 ? 0.65 : 1.0;
-  if (cx >= 1 && rng() < hazardChance * openingHazMult) {
+  // Zero hazards for first ~125m (cx <= 1) across ALL difficulties; gentle ramp at cx === 2
+  const openingHazMult = cx === 2 ? 0.50 : 1.0;
+  if (cx >= 2 && rng() < hazardChance * openingHazMult) {
     const pos = tryPlace(
       8,
       () => ({
@@ -231,7 +234,7 @@ function generateChunk(state: GameState, cx: number, by: number): void {
       });
     }
   }
-  if ((cx >= 3 || by >= 2) && rng() < Math.min(0.55, 0.22 * diff.hazardRateMult)) {
+  if (cx >= 2 && (cx >= 3 || by >= 2) && rng() < Math.min(0.55, 0.22 * diff.hazardRateMult)) {
     const pos = tryPlace(
       8,
       () => ({

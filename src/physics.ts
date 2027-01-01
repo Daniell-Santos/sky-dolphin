@@ -109,12 +109,21 @@ export function createInitialState(
   const rushMax = 4.0 + save.upgrades.rushDuration * 1.0;
   const runSeed =
     (((Math.random() * 0x7fffffff) | 0) ^ (Date.now() & 0x7fffffff) ^ ((Math.random() * 0x7fffffff) | 0)) | 1;
-  const c1x = 290 + Math.random() * 50;
-  const c1y = 205 + Math.random() * 50;
-  const c2x = 520 + Math.random() * 60;
-  const c2y = 345 + Math.random() * 65;
-  const c3x = 760 + Math.random() * 70;
-  const c3y = 225 + Math.random() * 70;
+  const c1x = 270 + Math.random() * 40;
+  const c1y = 175 + Math.random() * 40;
+  const c2x = 480 + Math.random() * 50;
+  const c2y = 265 + Math.random() * 50;
+  const c3x = 700 + Math.random() * 50;
+  const c3y = 185 + Math.random() * 50;
+  const c4x = 920 + Math.random() * 60;
+  const c4y = 295 + Math.random() * 55;
+  const c5x = 1150 + Math.random() * 60;
+  const c5y = 195 + Math.random() * 50;
+  const starterPool = save.unlockedBoosts.length > 0 ? save.unlockedBoosts : ['trampoline' as const];
+  const starterBoostKind = starterPool[Math.floor(Math.random() * starterPool.length)];
+  const starterBoostCfg = BOOST_CONFIGS[starterBoostKind];
+  const bx = 610 + Math.random() * 40;
+  const by = 435 + Math.random() * 35;
 
   const state: GameState = {
     mode,
@@ -173,13 +182,21 @@ export function createInitialState(
       trail: [],
     },
     clouds: [
-      { id: 1, x: c1x, y: c1y, baseX: c1x, baseY: c1y, w: Math.min(88, 84 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
-      { id: 2, x: c2x, y: c2y, baseX: c2x, baseY: c2y, w: Math.min(86, 80 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
-      { id: 3, x: c3x, y: c3y, baseX: c3x, baseY: c3y, w: Math.min(84, 78 * diffCfg.cloudScale), variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 1, x: c1x, y: c1y, baseX: c1x, baseY: c1y, w: 88, variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 2, x: c2x, y: c2y, baseX: c2x, baseY: c2y, w: 86, variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 3, x: c3x, y: c3y, baseX: c3x, baseY: c3y, w: 86, variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 4, x: c4x, y: c4y, baseX: c4x, baseY: c4y, w: 84, variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
+      { id: 5, x: c5x, y: c5y, baseX: c5x, baseY: c5y, w: 84, variant: 0, phase: Math.random() * Math.PI * 2, squish: 0, cooldown: 0, fragile: false },
     ],
-    items: [],
+    items: [
+      { id: 6, x: 245, y: 265, vx: 0, vy: 0, kind: 'pink', phase: 0, collected: false },
+      { id: 7, x: 315, y: 325, vx: 0, vy: 0, kind: 'pink', phase: 0.6, collected: false },
+      { id: 8, x: 390, y: 355, vx: 0, vy: 0, kind: 'pink', phase: 1.2, collected: false },
+    ],
     rings: [],
-    boosts: [],
+    boosts: [
+      { id: 9, x: bx, y: by, baseY: by, w: starterBoostCfg.width, kind: starterBoostKind, phase: Math.random() * Math.PI * 2, cooldown: 0, used: false },
+    ],
     hazards: [],
     particles: [],
     popups: [],
@@ -187,7 +204,7 @@ export function createInitialState(
     cloudShards: [],
   };
 
-  state.entitySeq = 10;
+  state.entitySeq = 20;
   ensureChunks(state);
   updateCamera(state.camera, state.dolphin, false, 1);
   return state;
@@ -206,16 +223,16 @@ export function startLaunchAim(state: GameState): void {
 export function releaseLaunch(state: GameState): { quality: 'perfect' | 'great' | 'normal'; mult: number } {
   const power = Math.max(0, Math.sin(state.launchPhase));
   let quality: 'perfect' | 'great' | 'normal' = 'normal';
-  let mult = 0.94;
+  let mult = 1.04;
   if (power >= 0.82) {
     quality = 'perfect';
-    mult = 1.26;
+    mult = 1.30;
     state.save.coins += 2;
     state.runCoins += 2;
     addPopup(state, state.dolphin.x + 28, 125, 'PERFECT! +2🪙', '#fde047');
   } else if (power >= 0.55) {
     quality = 'great';
-    mult = 1.06;
+    mult = 1.14;
     addPopup(state, state.dolphin.x + 28, 125, 'ÓTIMO!', '#7dd3fc');
   } else {
     addPopup(state, state.dolphin.x + 28, 115, 'SPLASH! VOA!', '#ffffff');
@@ -223,8 +240,8 @@ export function releaseLaunch(state: GameState): { quality: 'perfect' | 'great' 
 
   state.mode = 'playing';
   const boostMult = (1 + (state.save.upgrades.boostPower - 1) * 0.1) * mult;
-  state.dolphin.vx = 355 * boostMult;
-  state.dolphin.vy = 685 * boostMult;
+  state.dolphin.vx = 375 * boostMult;
+  state.dolphin.vy = 740 * boostMult;
   state.dolphin.y = 60;
   state.dolphin.squash = 1.28;
   state.boostAnimTimer = 0.45;
@@ -236,8 +253,8 @@ export function releaseLaunch(state: GameState): { quality: 'perfect' | 'great' 
 export function launchRun(state: GameState): void {
   state.mode = 'playing';
   const boostMult = 1 + (state.save.upgrades.boostPower - 1) * 0.1;
-  state.dolphin.vx = 355 * boostMult;
-  state.dolphin.vy = 685 * boostMult;
+  state.dolphin.vx = 375 * boostMult;
+  state.dolphin.vy = 740 * boostMult;
   state.dolphin.y = 60;
   state.dolphin.squash = 1.25;
   state.boostAnimTimer = 0.45;

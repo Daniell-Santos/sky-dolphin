@@ -522,3 +522,20 @@ test('boostInvulnTimer protects player from instant damage after boost or ring',
   assert.equal(applyHazardHit(state, hz2), true);
   assert.ok(state.donuts < 4);
 });
+
+test('opening runway is safe, forgiving, and populated across all 3 difficulties', () => {
+  for (const id of ['normal', 'hard', 'hardcore'] as const) {
+    const save = createDefaultSave();
+    save.difficulty = id;
+    const state = createInitialState('playing', save);
+    const earlyHazards = state.hazards.filter((h) => h.x < 1240);
+    assert.equal(earlyHazards.length, 0, `expected 0 early hazards on ${id}, got ${earlyHazards.length}`);
+    const openingClouds = state.clouds.filter((c) => c.x < 1600 && c.y < 860 && !c.fragile);
+    assert.ok(openingClouds.length >= 5, `expected >= 5 opening non-fragile clouds on ${id}`);
+    for (const c of openingClouds) {
+      assert.ok(c.w >= 76 && c.w <= 90, `expected opening cloud width 76..90 on ${id}, got ${c.w}`);
+    }
+    assert.ok(state.items.length >= 3, `expected >= 3 starter donuts on ${id}`);
+    assert.ok(state.boosts.length >= 1, `expected >= 1 starter boost on ${id}`);
+  }
+});
